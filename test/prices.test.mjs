@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,7 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { check } from '../prices.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TRACKER = process.env.TRACKER_EXE ? [path.resolve(process.env.TRACKER_EXE), ['--no-window']]
+// The program uses a prices.json next to it before any other, so it is tested away from the one in this folder.
+const away = process.env.TRACKER_EXE && fs.mkdtempSync(path.join(os.tmpdir(), 'usage-tracker-test-'));
+if (away) { fs.copyFileSync(process.env.TRACKER_EXE, path.join(away, 'tracker.exe')); after(() => fs.rmSync(away, { recursive: true, force: true, maxRetries: 5 })); }
+const TRACKER = away ? [path.join(away, 'tracker.exe'), ['--no-window']]
   : [process.execPath, ['--no-warnings', path.join(ROOT, 'server.mjs'), '--no-window']];
 const builtIn = fs.readFileSync(path.join(ROOT, 'prices.json'), 'utf8');
 const MODEL = 'gpt-5.5', usual = JSON.parse(builtIn).models[MODEL].standard.input;
