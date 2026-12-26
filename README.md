@@ -37,7 +37,7 @@ It opens in its own Edge or Chrome window on Windows, and in your default browse
 
 Everything stays on your computer. The page is served only to your own machine, and the app only goes online to check GitHub for a new version and new prices.
 
-In regards to pricing, I'll try to keep it updated as major models release, but slight delays are possible. Create an issue if I'm late
+It attempts to pull new prices from this git/check for updates on open. If this fails let me know.
 
 
 ## Development
