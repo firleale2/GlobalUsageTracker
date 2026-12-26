@@ -1,5 +1,5 @@
 // Global Usage Tracker: reads the local logs of coding agents and never writes to them.
-// The only thing it goes online for is the page asking GitHub for the newest version number.
+// It only goes online to ask GitHub for the newest prices (prices.mjs) and, in the page, the newest version number.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -7,6 +7,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import * as prices from './prices.mjs';
 import * as codex from './sources/codex.mjs';
 import * as claude from './sources/claude.mjs';
 import * as antigravity from './sources/antigravity.mjs';
@@ -150,6 +151,8 @@ async function main() {
     }
   })();
 
+  prices.refresh(DATA).then((changed) => { if (changed && !status.scanning) say('data'); });
+
   /* ---------- data for the page ---------- */
 
   async function sessionNames() {
@@ -161,17 +164,17 @@ async function main() {
 
   // shift is how many minutes past the hour local hours start at in UTC terms (30 in India), so days split at local midnight.
   async function payload(shift) {
-    const prices = JSON.parse(fs.readFileSync(path.join(HERE, 'prices.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const list = prices.load(DATA);
     const ms = Number.isInteger(shift) && shift > 0 && shift < 60 ? shift * 60_000 : 0;
     // A request is priced at the long-context rate when its input is over its model's threshold.
-    const steps = Object.entries(prices.models).filter(([, p]) => p.long);
+    const steps = Object.entries(list.models).filter(([, p]) => p.long);
     const isLong = steps.length ? `CASE model ${steps.map(() => 'WHEN ? THEN input>?').join(' ')} ELSE 0 END` : '0';
-    const rows = db.prepare(`SELECT (ts+${ms})/3600000*3600000-${ms} h, source, root, sub, model, tier, ${isLong} long, count(*) n, sum(input) input, sum(cached) cached,
-      sum(cache_write) write, sum(write1h) write1h, sum(output) output, sum(reasoning) reasoning FROM events GROUP BY 1,2,3,4,5,6,7`)
+    const rows = db.prepare(`SELECT (ts+${ms})/3600000*3600000-${ms} h, source, root, sub, model, tier, coalesce(effort,'') effort, ${isLong} long, count(*) n, sum(input) input, sum(cached) cached,
+      sum(cache_write) write, sum(write1h) write1h, sum(output) output, sum(reasoning) reasoning FROM events GROUP BY 1,2,3,4,5,6,7,8`)
       .all(...steps.flatMap(([m, p]) => [m, p.longThreshold]));
     const names = await sessionNames(), sessions = {};
     for (const r of rows) {
-      const p = prices.models[r.model];
+      const p = list.models[r.model];
       sessions[r.root] ??= names[r.root] ?? { title: '', project: '' };
       r.cFresh = r.cWrite = r.cCached = r.cOut = 0;
       if (!p) { r.unpriced = 1; continue; }
@@ -184,7 +187,7 @@ async function main() {
       r.cOut = r.output * rate.output * mult;
     }
     return { version: VERSION, rows, sessions, limit, status, sources: Object.fromEntries(Object.entries(SOURCES).map(([k, s]) => [k, s.label])),
-      free: Object.keys(prices.models).filter((m) => prices.models[m].free), prices: prices.sources };
+      free: Object.keys(list.models).filter((m) => list.models[m].free), prices: list.sources };
   }
 
   async function handle(req, res) {

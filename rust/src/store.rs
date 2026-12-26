@@ -9,7 +9,7 @@ use rusqlite::{params, params_from_iter, Connection};
 use serde_json::{json, Map, Value};
 
 use crate::common::*;
-use crate::{antigravity, claude, codex};
+use crate::{antigravity, claude, codex, prices};
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -85,7 +85,7 @@ impl Status {
 
 pub struct Store {
     db: Mutex<Connection>,
-    data: PathBuf,
+    pub data: PathBuf,
     pub status: Mutex<Status>,
 }
 
@@ -219,17 +219,6 @@ impl Store {
         Ok(added)
     }
 
-    /// A prices.json beside the program or in the data folder is used instead of the built-in one.
-    fn prices(&self) -> Res<Value> {
-        let beside = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("prices.json")));
-        for file in beside.into_iter().chain([self.data.join("prices.json")]) {
-            if let Ok(text) = std::fs::read_to_string(&file) {
-                return serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("{} has a mistake in it: {e}", file.display()).into());
-            }
-        }
-        Ok(serde_json::from_str(include_str!("../../prices.json"))?)
-    }
-
     fn names(&self) -> Res<HashMap<String, (String, String)>> {
         let mut names = HashMap::new();
         {
@@ -248,7 +237,7 @@ impl Store {
     /// (30 in India), so days split at local midnight.
     pub fn payload(&self, shift: u32) -> Res<Value> {
         let ms = if shift < 60 { shift * 60_000 } else { 0 };
-        let prices = self.prices()?;
+        let prices = prices::load(&self.data)?;
         let empty = Map::new();
         let models = prices["models"].as_object().unwrap_or(&empty);
         // A request is priced at the long-context rate when its input is over its model's threshold.
@@ -260,15 +249,15 @@ impl Store {
 
         let db = self.db.lock().unwrap();
         let mut q = db.prepare_cached(&format!(
-            "SELECT (ts+{ms})/3600000*3600000-{ms}, source, root, sub, model, tier, {is_long}, count(*), sum(input), sum(cached), sum(cache_write), sum(write1h), sum(output), sum(reasoning)
-            FROM events GROUP BY 1,2,3,4,5,6,7"))?;
+            "SELECT (ts+{ms})/3600000*3600000-{ms}, source, root, sub, model, tier, coalesce(effort,''), {is_long}, count(*), sum(input), sum(cached), sum(cache_write), sum(write1h), sum(output), sum(reasoning)
+            FROM events GROUP BY 1,2,3,4,5,6,7,8"))?;
         let mut found = q.query(params_from_iter(args))?;
         while let Some(r) = found.next()? {
             let n = |i| r.get::<_, Option<i64>>(i).map(Option::unwrap_or_default);
             let (root, model, tier) = (r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(4)?, r.get::<_, String>(5)?);
-            let (long, input, cached, write, write1h, output) = (n(6)?, n(8)?, n(9)?, n(10)?, n(11)?, n(12)?);
-            let mut row = json!({ "h": n(0)?, "source": r.get::<_, String>(1)?, "root": root, "sub": n(3)?, "model": model, "tier": tier, "long": long, "n": n(7)?,
-                "input": input, "cached": cached, "write": write, "write1h": write1h, "output": output, "reasoning": n(13)?,
+            let (long, input, cached, write, write1h, output) = (n(7)?, n(9)?, n(10)?, n(11)?, n(12)?, n(13)?);
+            let mut row = json!({ "h": n(0)?, "source": r.get::<_, String>(1)?, "root": root, "sub": n(3)?, "model": model, "tier": tier, "effort": r.get::<_, String>(6)?, "long": long, "n": n(8)?,
+                "input": input, "cached": cached, "write": write, "write1h": write1h, "output": output, "reasoning": n(14)?,
                 "cFresh": 0, "cWrite": 0, "cCached": 0, "cOut": 0 });
             match models.get(model.as_deref().unwrap_or("")) {
                 None => row["unpriced"] = 1.into(),

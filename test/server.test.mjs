@@ -62,12 +62,12 @@ test('reads, prices and serves usage', async (t) => {
     + JSON.stringify({ type: 'user', message: { content: '"type":"assistant" "usage":' } }) + '\n'
     + '{"type":"ai-title","aiTitle":"Generated","sessionId":"chat"}\n{"type":"custom-title","customTitle":"My chat","sessionId":"chat"}\n');
   fs.writeFileSync(path.join(cc, 'fork.jsonl'), say('m1', 'claude-opus-5-6', cu(10, 1000, 200, 300, 50), { sessionId: 'fork' }));
-  fs.writeFileSync(path.join(cc, 'chat', 'subagents', 'agent-x.jsonl'), say('m4', 'claude-haiku-5-5', cu(10, 0, 120000, 0, 50), { isSidechain: true, agentId: 'x' }));
+  fs.writeFileSync(path.join(cc, 'chat', 'subagents', 'agent-x.jsonl'), say('m4', 'claude-haiku-5-5', cu(10, 0, 120000, 0, 50), { isSidechain: true, agentId: 'x', effort: 'max' }));
 
   const port = await freePort();
   const child = spawn(...TRACKER, {
     stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, PORT: String(port), CODEX_HOME: path.join(dir, 'codex'), CLAUDE_CONFIG_DIR: path.join(dir, 'claude'), ANTIGRAVITY_HOME: path.join(dir, 'none'), USAGE_TRACKER_DATA: path.join(dir, 'data'), USAGE_TRACKER_SCAN_MS: '200' } });
+    env: { ...process.env, PORT: String(port), CODEX_HOME: path.join(dir, 'codex'), CLAUDE_CONFIG_DIR: path.join(dir, 'claude'), ANTIGRAVITY_HOME: path.join(dir, 'none'), USAGE_TRACKER_DATA: path.join(dir, 'data'), USAGE_TRACKER_SCAN_MS: '200', USAGE_TRACKER_PRICES_URL: 'off' } });
   t.after(async () => {
     if (child.exitCode === null) { child.kill(); await once(child, 'exit'); }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -108,6 +108,7 @@ test('reads, prices and serves usage', async (t) => {
     const r = row('claude-haiku-5-5'), p = prices['claude-haiku-5-5'].long;
     assert.equal(r.long, 1); assert.equal(r.sub, 1); assert.equal(r.root, 'chat'); near(cost(r), (10 * p.input + 120000 * p.cacheWrite + 50 * p.output) / 1e6);
   });
+  await t.test('effort levels', () => { assert.equal(row('claude-haiku-5-5').effort, 'max'); assert.equal(row('gpt-5.5').effort, ''); });
   await t.test('Claude Code: names and folders', () => assert.deepEqual(d.sessions.chat, { title: 'My chat', project: 'shop' }));
   await t.test('Claude Code: placeholder responses are skipped', () => assert.ok(!d.rows.some((r) => r.model === '<synthetic>')));
   await t.test('responses with no id or no time', () => {
@@ -124,6 +125,16 @@ test('reads, prices and serves usage', async (t) => {
     assert.equal(await (await fetch(`http://localhost:${port}/api/version`)).text(), `Global Usage Tracker ${version}`);
   });
   await t.test('no unreadable logs', () => assert.equal(d.status.errors, 0));
+  await t.test('Codex chat names stay while Codex has its database locked', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(dir, 'codex', 'state_5.sqlite'));
+    db.exec("CREATE TABLE threads(id TEXT, name TEXT, title TEXT, cwd TEXT); INSERT INTO threads VALUES('main', 'Named chat', '', '/home/me/shop')");
+    const name = async () => (await get()).sessions.main;
+    assert.deepEqual(await name(), { title: 'Named chat', project: 'shop' });
+    db.exec('BEGIN EXCLUSIVE');
+    assert.deepEqual(await name(), { title: 'Named chat', project: 'shop' });
+    db.exec('ROLLBACK'); db.close();
+  });
   await t.test('picks up lines added to a live log', async () => {
     fs.appendFileSync(main, rec('f', 'main', 'main', use(1000, 400, 100)));
     await until((x) => x.rows.some((r) => r.model === M && !r.long && r.tier === 'default' && r.n === 2));
@@ -150,7 +161,7 @@ test('upgrades a Codex-only database without losing history, and retries logs th
   db.close();
   const port = await freePort(), none = path.join(dir, 'none');
   const child = spawn(...TRACKER, { stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, PORT: String(port), CODEX_HOME: home, CLAUDE_CONFIG_DIR: none, ANTIGRAVITY_HOME: none, USAGE_TRACKER_DATA: dir } });
+    env: { ...process.env, PORT: String(port), CODEX_HOME: home, CLAUDE_CONFIG_DIR: none, ANTIGRAVITY_HOME: none, USAGE_TRACKER_DATA: dir, USAGE_TRACKER_PRICES_URL: 'off' } });
   t.after(async () => { if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
   let d;
   for (const end = Date.now() + 10_000; (!d || d.status.scanning) && Date.now() < end; await new Promise((r) => setTimeout(r, 100))) d = await fetch(`http://localhost:${port}/api/data`).then((r) => r.json()).catch(() => null);

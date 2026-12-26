@@ -5,6 +5,7 @@ mod antigravity;
 mod claude;
 mod codex;
 mod common;
+mod prices;
 mod store;
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -53,6 +54,12 @@ fn run() -> Res<()> {
     });
     let scanner = app.clone();
     std::thread::spawn(move || scan_forever(&scanner));
+    let pricer = app.clone();
+    std::thread::spawn(move || {
+        if prices::refresh(&pricer.store.data) && !pricer.store.status.lock().unwrap().scanning {
+            tell(&pricer, "data");
+        }
+    });
     if window {
         open_window(port);
     }

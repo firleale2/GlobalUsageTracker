@@ -1,6 +1,7 @@
 //! Codex (ChatGPT desktop app and CLI). Mirrors sources/codex.mjs.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,9 @@ pub fn parse_file(file: &Path, offset: u64, state: Option<Value>) -> Parsed {
     out
 }
 
+/// Still used while Codex has its database locked.
+static LAST_TITLES: Mutex<Option<HashMap<String, (String, String)>>> = Mutex::new(None);
+
 /// Chat names live in Codex's own database, not in the logs.
 pub fn read_titles(root: &Path) -> HashMap<String, (String, String)> {
     // Codex numbers this file by schema version (state_5.sqlite today), so use the newest.
@@ -133,7 +137,7 @@ pub fn read_titles(root: &Path) -> HashMap<String, (String, String)> {
         .max();
     let read = |path: PathBuf| -> rusqlite::Result<HashMap<String, (String, String)>> {
         let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
-        db.busy_timeout(std::time::Duration::from_secs(2))?;
+        db.busy_timeout(std::time::Duration::from_secs(1))?;
         let mut q = db.prepare("SELECT id, name, substr(title,1,120), cwd FROM threads")?;
         let rows = q.query_map([], |r| {
             let text = |i| r.get::<_, Option<String>>(i).map(Option::unwrap_or_default);
@@ -142,5 +146,9 @@ pub fn read_titles(root: &Path) -> HashMap<String, (String, String)> {
         })?;
         rows.collect()
     };
-    newest.and_then(|(_, path)| read(path).ok()).unwrap_or_default()
+    let mut last = LAST_TITLES.lock().unwrap();
+    if let Some(titles) = newest.and_then(|(_, path)| read(path).ok()) {
+        *last = Some(titles);
+    }
+    last.clone().unwrap_or_default()
 }

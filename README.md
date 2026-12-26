@@ -19,6 +19,11 @@ Displays total token usage & cost using Codex, Claude Code or Antigravity, haven
 - Estimated cost and tokens for today, 7/30/90 days (or all time)
 - Can view individual apps too
 - Updates live while the apps work
+- Custom dates too if 7/30/90 isnt what you want
+- Put in what you pay a month and see how much you get out of your plan
+- Can share your usage as a picture or export to a spreadsheet
+- Pulls new prices when you open it
+- Light/dark mode
 
 ## Run it
 
@@ -30,7 +35,7 @@ It opens in its own Edge or Chrome window on Windows, and in your default browse
 
 ## Misc
 
-Everything stays on your computer. The page is served only to your own machine, and the app only goes online to check GitHub for a new version.
+Everything stays on your computer. The page is served only to your own machine, and the app only goes online to check GitHub for a new version and new prices.
 
 In regards to pricing, I'll try to keep it updated as major models release, but slight delays are possible. Create an issue if I'm late
 

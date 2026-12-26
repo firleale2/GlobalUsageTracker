@@ -60,6 +60,8 @@ export async function parseFile({ file, offset = 0, state }) {
   return { events, limit, state: st, offset, error };
 }
 
+let lastTitles = {}; // still used while Codex has its database locked
+
 /** Chat names live in Codex's own database, not in the logs. */
 export async function readTitles(root) {
   const titles = {};
@@ -70,11 +72,12 @@ export async function readTitles(root) {
   const { DatabaseSync } = await import('node:sqlite');
   let db;
   try {
-    db = new DatabaseSync(path.join(root, newest), { readOnly: true });
+    db = new DatabaseSync(path.join(root, newest), { readOnly: true, timeout: 1000 });
     for (const r of db.prepare('SELECT id, name, substr(title,1,120) title, cwd FROM threads').all()) {
       titles[r.id] = { title: (r.name || r.title || '').replace(/\s+/g, ' ').trim(), project: folderName(r.cwd) };
     }
+    lastTitles = titles;
   } catch (e) { console.warn('Could not read Codex chat names:', e.message); }
   finally { db?.close(); }
-  return titles;
+  return lastTitles;
 }

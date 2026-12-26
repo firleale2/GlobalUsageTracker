@@ -54,7 +54,7 @@ chats.forEach(([name, project, model, age], c) => {
       const write = Math.round(1000 + rand() * 9000), sub = rand() < 0.45;
       lines.push(JSON.stringify({ isSidechain: sub, agentId: sub ? 'demo-agent' : undefined, message: { id: `m${n++}`, model, usage: { input_tokens: 4, cache_creation_input_tokens: write,
         cache_read_input_tokens: Math.round(40000 + rand() * 260000), cache_creation: { ephemeral_5m_input_tokens: write, ephemeral_1h_input_tokens: 0 },
-        output_tokens: Math.round(300 + rand() * 3000), speed: 'standard' } }, type: 'assistant', timestamp: new Date(t).toISOString(), sessionId: id, cwd: `/home/demo/${project}` }));
+        output_tokens: Math.round(300 + rand() * 3000), speed: 'standard' } }, type: 'assistant', timestamp: new Date(t).toISOString(), sessionId: id, effort: sub ? 'medium' : 'max', cwd: `/home/demo/${project}` }));
     }
     fs.writeFileSync(path.join(claudeLogs, `${id}.jsonl`), lines.join('\n') + '\n');
     return;
@@ -80,4 +80,4 @@ chats.forEach(([name, project, model, age], c) => {
 state.close();
 summaries.close();
 
-export const demo = { dir, env: { CODEX_HOME: path.join(dir, 'codex'), CLAUDE_CONFIG_DIR: path.join(dir, 'claude'), ANTIGRAVITY_HOME: path.join(dir, 'antigravity'), USAGE_TRACKER_DATA: path.join(dir, 'data') } };
+export const demo = { dir, env: { CODEX_HOME: path.join(dir, 'codex'), CLAUDE_CONFIG_DIR: path.join(dir, 'claude'), ANTIGRAVITY_HOME: path.join(dir, 'antigravity'), USAGE_TRACKER_DATA: path.join(dir, 'data'), USAGE_TRACKER_PRICES_URL: 'off' } };

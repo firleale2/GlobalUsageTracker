@@ -5,19 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Global Usage Tracker</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23257de0'/><path d='M4 12V8M8 12V4M12 12V6' stroke='white' stroke-width='2'/></svg>">
+<script>
+// Runs before anything is drawn, so a dark page never flashes white.
+const osDark=matchMedia('(prefers-color-scheme:dark)');
+function setTheme(){const t=localStorage.theme;document.documentElement.dataset.theme=t==='dark'||t!=='light'&&osDark.matches?'dark':'light'}
+setTheme();osDark.addEventListener('change',setTheme);
+</script>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--wash:rgba(11,11,11,.05);--track:#cce3fd;
 --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#9a9a9a;--warn:#fbb315;--crit:#dc3c3d;--o1:#0f4a96;--o2:#2370cd;--o3:#519ced;--o4:#84b9f3}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--wash:rgba(255,255,255,.07);--track:#0e3d7e;
---s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#7a7a7a;--o1:#9dc8f7;--o2:#519ced;--o3:#2370cd;--o4:#1757ac}}
+:root[data-theme=dark]{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--wash:rgba(255,255,255,.07);--track:#0e3d7e;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#7a7a7a;--o1:#9dc8f7;--o2:#519ced;--o3:#2370cd;--o4:#1757ac}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1120px;margin:0 auto;padding:24px 24px 40px}
-header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:20px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:12px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}#state{margin-right:4px}
 h1{font-size:20px;font-weight:600;margin:0}h2{font-size:15px;font-weight:600;margin:0}
-.muted{color:var(--ink2)}#state{margin-left:auto;font-size:13px}
+.muted{color:var(--ink2)}#state{font-size:13px}
 .seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;background:var(--surface);padding:2px}
-.seg button{font:inherit;font-size:13px;color:var(--ink2);background:none;border:0;border-radius:6px;padding:5px 9px;cursor:pointer}
+.seg button{font:inherit;font-size:13px;color:var(--ink2);background:none;border:0;border-radius:6px;padding:5px 11px;cursor:pointer}
 .seg button:hover{background:var(--wash)}.seg button[aria-pressed=true]{background:var(--wash);color:var(--ink);font-weight:600}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
 .card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:20px;margin-bottom:16px}
@@ -36,10 +43,15 @@ td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--grid);font-va
 th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:0}tr:last-child td{border-bottom:0}
 td.name{white-space:normal;min-width:240px}td.name small{display:block;color:var(--ink2);font-size:12px}
 input,select{font:inherit;font-size:13px;color:inherit;background:var(--page);border:1px solid var(--ring);border-radius:8px;padding:6px 10px}#q{width:220px}
-.custom{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:-6px 0 20px;font-size:13px}.custom>span{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
+.custom{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;font-size:13px}.custom>span{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
 .custom input,.custom select{background:var(--surface)}.custom option{background:var(--surface);color:var(--ink)}#n{width:72px}.custom input:invalid{border-color:var(--crit)}
-.update{margin:-6px 0 20px;font-size:13px}.update a{color:var(--s1);font-weight:600}
-.more{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--ring);border-radius:8px;padding:6px 12px;margin-top:12px;cursor:pointer}.more:hover{background:var(--wash)}
+.update{margin:0 0 12px;font-size:13px}.update a{color:var(--s1);font-weight:600}
+.btn{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--ring);border-radius:8px;padding:6px 12px;cursor:pointer}.btn:hover{background:var(--wash)}.btn.main{background:var(--s1);border-color:transparent;color:#fff}.btn.main:hover{filter:brightness(1.08)}#more{margin-top:12px}
+.actions .btn{background:var(--surface)}.actions .btn:hover{background:linear-gradient(var(--wash),var(--wash)),var(--surface)}
+.sub{color:var(--ink2);margin-top:3px}.link{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.link:hover{color:var(--ink)}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:12px;padding:20px;width:min(860px,94vw)}dialog::backdrop{background:rgba(0,0,0,.5)}dialog.small{width:min(400px,94vw)}
+dialog p{margin:6px 0 14px;color:var(--ink2);font-size:13px}dialog canvas{display:block;width:100%;border:1px solid var(--ring);border-radius:8px;margin:14px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row .end{margin-left:auto}.fee{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.fee input{width:110px}
 .meter{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;border-radius:4px;background:var(--s1)}
 #tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--ring);box-shadow:0 6px 24px rgba(0,0,0,.16);border-radius:8px;padding:10px 12px;font-size:13px;min-width:180px;z-index:9}
 #tip div{display:flex;align-items:center;gap:8px}#tip div b{font-weight:600;font-variant-numeric:tabular-nums}#tip div span{color:var(--ink2)}#tip i{width:12px;height:3px;border-radius:2px;flex:none}
@@ -54,18 +66,24 @@ input,select{font:inherit;font-size:13px;color:inherit;background:var(--page);bo
   <h1>Global Usage Tracker</h1>
   <div class="seg" id="range" role="group" aria-label="Date range"></div>
   <div class="seg" id="apps" role="group" aria-label="App" hidden></div>
-  <span id="state" class="muted" role="status">Starting…</span>
 </header>
 <p class="update" id="update" role="status" hidden></p>
+<div class="tools">
 <div class="custom" id="custom" hidden>
   <div class="seg" id="mode" role="group" aria-label="Kind of custom range"></div>
   <span id="lastBox"><input id="n" type="number" min="1" max="999" step="1" required aria-label="How many"><select id="unit" aria-label="Unit"></select><span class="muted" id="lastText"></span></span>
   <span id="dateBox"><input id="d1" type="date" required aria-label="From date"><select id="h1" aria-label="From time"></select><span class="muted">to</span><input id="d2" type="date" required aria-label="To date"><select id="h2" aria-label="To time"></select></span>
 </div>
+<div class="actions">
+  <span id="state" class="muted" role="status">Starting…</span>
+  <div class="seg" id="theme" role="group" aria-label="Theme"></div>
+  <button class="btn" id="share" type="button" disabled>Share</button><button class="btn" id="export" type="button" disabled>Export</button>
+</div>
+</div>
 <div id="app" hidden>
   <section class="card">
     <div class="top">
-      <div><span class="muted">Estimated API cost</span><div class="hero" id="cost"></div><span class="muted" id="costSub"></span></div>
+      <div><span class="muted">Estimated API cost</span><div class="hero" id="cost"></div><span class="muted" id="costSub"></span><div class="sub" id="before" hidden></div><div class="sub" id="plan"></div></div>
       <div class="tiles" id="tiles"></div>
     </div>
     <div class="split" id="split"></div><div class="keys" id="splitKeys"></div>
@@ -74,15 +92,25 @@ input,select{font:inherit;font-size:13px;color:inherit;background:var(--page);bo
     <div class="bar"><h2 id="chartTitle"></h2><div class="seg" id="metric" role="group" aria-label="Chart measure"></div></div>
     <div id="chart"></div><div class="keys" id="legend" style="margin-top:10px"></div>
   </section>
-  <section class="card"><div class="bar"><h2>By model</h2></div><div class="scroll"><table id="models"></table></div></section>
+  <section class="card"><div class="bar"><h2 id="byTitle"></h2><div class="seg" id="by" role="group" aria-label="Group by"></div></div><div class="scroll"><table id="models"></table></div></section>
   <section class="card">
     <div class="bar"><h2>By chat</h2><input id="q" type="search" placeholder="Search chats or folders" aria-label="Search chats or folders"></div>
-    <div class="scroll"><table id="chats"></table></div><button class="more" id="more" hidden></button>
+    <div class="scroll"><table id="chats"></table></div><button class="btn" id="more" type="button" hidden></button>
   </section>
   <p class="note" id="note"></p>
 </div>
 </main>
 <div id="tip" hidden></div>
+<dialog id="shareBox" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Share your usage</h2>
+  <canvas id="card" role="img"></canvas>
+  <div class="row"><label id="withPlanBox"><input id="withPlan" type="checkbox"> Include plan value</label><span class="muted" id="shareSaid" role="status"></span><span class="row end"><button class="btn" id="shareClose" type="button">Close</button><button class="btn" id="shareCopy" type="button">Copy</button><button class="btn main" id="shareSave" type="button">Save picture</button></span></div>
+</dialog>
+<dialog id="feeBox" class="small" aria-labelledby="feeTitle">
+  <h2 id="feeTitle">What you pay each month</h2>
+  <p>In dollars. Leave an app empty to skip it. This is only saved on this computer.</p>
+  <form method="dialog"><div id="fees"></div><div class="row"><button class="btn main end">Done</button></div></form>
+</dialog>
 <script>
 const $=(id)=>document.getElementById(id);
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);for(const k in attrs)k==='style'?n.style.cssText=attrs[k]:k in n?n[k]=attrs[k]:n.setAttribute(k,attrs[k]);n.append(...kids.filter(x=>x!=null));return n};
@@ -94,16 +122,19 @@ const pct=(a,b)=>b?(a/b*100).toFixed(a/b>=.9995||a/b<.1?1:0)+'%':'–';
 const RANGES=[['today','Today'],['7','7 days'],['30','30 days'],['90','90 days'],['all','All time'],['custom','Custom']];
 const UNITS=['hours','days','weeks','months'],saved=(k,ok,or)=>ok.includes(localStorage[k])?localStorage[k]:or;
 let D,palettes={},colors={},keyOf,nameOf,shown,drawn,ui={range:saved('range',RANGES.map(r=>r[0]),'30'),metric:saved('metric',['cost','tokens'],'cost'),app:localStorage.app||'all',all:false,
-  mode:saved('mode',['last','dates'],'last'),n:+localStorage.n||14,unit:saved('unit',UNITS,'days'),d1:localStorage.d1||'',h1:+localStorage.h1||0,d2:localStorage.d2||'',h2:+localStorage.h2||24};
+  mode:saved('mode',['last','dates'],'last'),n:+localStorage.n||14,unit:saved('unit',UNITS,'days'),d1:localStorage.d1||'',h1:+localStorage.h1||0,d2:localStorage.d2||'',h2:+localStorage.h2||24,
+  theme:saved('theme',['auto','light','dark'],'auto'),by:saved('by',['model','effort'],'model')};
+let view; // what is on screen: rows, dates and totals
 
 const keep=(o)=>{for(const k in o)localStorage[k]=ui[k]=o[k]};
 // Buttons are kept when only the choice changes, so keyboard focus stays where it was.
-function buttons(host,opts,key){
+function buttons(host,opts,key,then=render){
   const names=opts.join();
-  if(host.dataset.names!==names){host.dataset.names=names;host.replaceChildren(...opts.map(([v,t])=>el('button',{type:'button',value:v,onclick(){keep({[key]:v});buttons(host,opts,key);render()}},t)))}
+  if(host.dataset.names!==names){host.dataset.names=names;host.replaceChildren(...opts.map(([v,t])=>el('button',{type:'button',value:v,onclick(){keep({[key]:v});buttons(host,opts,key,then);then()}},t)))}
   for(const b of host.children)b.setAttribute('aria-pressed',ui[key]===b.value);
 }
 buttons($('range'),RANGES,'range');buttons($('mode'),[['last','Last'],['dates','Dates']],'mode');buttons($('metric'),[['cost','Cost'],['tokens','Tokens']],'metric');
+buttons($('by'),[['model','Model'],['effort','Effort']],'by');buttons($('theme'),[['auto','Auto'],['light','Light'],['dark','Dark']],'theme',setTheme);
 $('q').oninput=()=>{ui.all=false;render()};$('more').onclick=()=>{ui.all=!ui.all;render()};
 
 const day=(t)=>{const d=new Date(t);d.setHours(0,0,0,0);return d};
@@ -150,7 +181,7 @@ function range(mine){
 const zero=()=>({n:0,input:0,cached:0,write:0,output:0,reasoning:0,cFresh:0,cWrite:0,cCached:0,cOut:0,cost:0,tokens:0,unpriced:0,sub:0});
 function add(a,r){for(const k of['n','input','cached','write','output','reasoning','cFresh','cWrite','cCached','cOut'])a[k]+=r[k];const t=r.input+r.output,c=costOf(r);a.tokens+=t;a.cost+=c;if(r.sub)a.sub+=c;if(r.unpriced)a.unpriced+=t}
 const costOf=(r)=>r.cFresh+r.cWrite+r.cCached+r.cOut;
-const group=(rows,f)=>{const m=new Map();for(const r of rows){const k=f(r);let a=m.get(k);if(!a)m.set(k,a=zero());add(a,r);a.last=Math.max(a.last||0,r.h);a.source=r.source;a.model=r.model}return m};
+const group=(rows,f)=>{const m=new Map();for(const r of rows){const k=f(r);let a=m.get(k);if(!a)m.set(k,a=zero());add(a,r);a.last=Math.max(a.last||0,r.h);a.source=r.source;a.model=r.model;a.effort=r.effort}return m};
 
 function render(){
   if(!D)return;
@@ -167,6 +198,10 @@ function render(){
   const exact=(end-start)/864e5,days=Math.abs(exact-Math.round(exact))<.05&&exact>.9?Math.round(exact):exact; // clock changes make some days 23 or 25 hours
   const hours=Math.max(1,(Math.min(end,Date.now())-start)/36e5);
   $('costSub').textContent=ui.range==='today'?'so far today':days>2?`${usd(t.cost/days)} a day on average`:`${usd(t.cost/hours)} an hour on average`;
+  view={rows,start,end,days,t};
+  const vs=compare(mine,start,end,days,t.cost);$('before').hidden=!vs;if(vs){$('before').textContent=vs.text;$('before').title=vs.title}
+  const plan=planValue(rows,start,end);
+  $('plan').replaceChildren(...plan?[plan.text+' ',el('button',{type:'button',className:'link',onclick:editFees},'Edit')]:[el('button',{type:'button',className:'link',onclick:editFees},'Add what you pay to see your plan’s value')]);
   const tile=(l,v,s,title)=>el('div',{title:title||''},el('span',{className:'muted'},l),el('b',{},v),el('small',{},s));
   const tiles=[tile('Total tokens',compact(t.tokens),`${full(t.n)} requests`,full(t.tokens)),
     tile('Input tokens',compact(t.input),`${pct(t.cached,t.input)} cached`,full(t.input)),
@@ -181,51 +216,146 @@ function render(){
   const parts=[['Output',t.cOut,'--o1'],['New input',t.cFresh,'--o2'],['Cache writes',t.cWrite,'--o3'],['Cached input',t.cCached,'--o4']].filter(p=>p[1]>0);
   $('split').replaceChildren(...parts.map(p=>el('i',{style:`flex:${p[1]/t.cost} 1 0;background:var(${p[2]})`})));
   $('splitKeys').replaceChildren(...parts.map(p=>el('span',{},el('i',{className:'sw',style:`background:var(${p[2]})`}),p[0]+' ',el('b',{},usd(p[1])))));
-  chart(rows,start,end,days);
-  modelTable(rows,t);chatTable(rows,t);
-  $('note').replaceChildren(`Estimate only: this is what the same tokens would cost at API list prices, not what your plans charge you. It includes sub-agents, fast mode, cache writes and higher long-context rates. Prices: `,...D.prices.flatMap((p,i)=>[i?', ':'',el('a',{href:p.url,target:'_blank',rel:'noopener'},p.name),` (checked ${p.checked})`]),`. To change them, put an edited prices.json next to the app. Only work logged on this computer is counted.`,t.unpriced?` ${compact(t.unpriced)} tokens came from models with no price in prices.json and are not in the cost.`:'');
+  chart();
+  $('byTitle').textContent=ui.by==='effort'?'By effort':'By model';(ui.by==='effort'?effortTable:modelTable)(rows,t);chatTable(rows,t);
+  $('share').disabled=$('export').disabled=!rows.length;if($('shareBox').open)drawCard();
+  $('note').replaceChildren(`Estimate only: this is what the same tokens would cost at API list prices, not what your plans charge you. It includes sub-agents, fast mode, cache writes and higher long-context rates. Prices: `,...D.prices.flatMap((p,i)=>[i?', ':'',el('a',{href:p.url,target:'_blank',rel:'noopener'},p.name),` (checked ${p.checked})`]),`. To use your own, put a prices.json next to the exe (or in the data folder when running from source). Only work logged on this computer is counted.`,t.unpriced?` ${compact(t.unpriced)} tokens came from models with no known price and are not in the cost.`:'');
 }
 
-function chart(rows,start,end,days){
-  $('tip').hidden=true; // the bar it points at is about to be replaced
-  const unit=days<=2?'hour':days<=95?'day':days<=1100?'week':'month',hourly=unit==='hour',m=ui.metric,fmt=m==='cost'?usd:compact;
+/* The bars: one per hour, day, week or month, stacked by app or model. Used by the chart and the picture. */
+function bars({rows,start,end,days}){
+  const unit=days<=2?'hour':days<=95?'day':days<=1100?'week':'month',hourly=unit==='hour',money=ui.metric==='cost';
   let cur=new Date(start);const bins=[];
   while(cur<end){const a=+cur;cur=hourly?new Date(a+36e5):unit==='month'?new Date(cur.getFullYear(),cur.getMonth()+1,1):plus(day(cur),unit==='week'?7:1);bins.push({a,b:Math.min(+cur,+end),by:{},total:0})}
-  let i=0;for(const r of[...rows].sort((x,y)=>x.h-y.h)){while(i<bins.length-1&&r.h>=bins[i].b)i++;const v=m==='cost'?costOf(r):r.input+r.output,k=colors[keyOf(r)]?keyOf(r):'Other';bins[i].by[k]=(bins[i].by[k]||0)+v;bins[i].total+=v}
-  $('chartTitle').textContent=`${m==='cost'?'Estimated cost':'Tokens'} per ${unit}`;
-  const order=[...Object.keys(colors),'Other'],used=order.filter(k=>bins.some(b=>b.by[k]>0));
-  const col=(k)=>`var(${colors[k]||'--s8'})`;
-  $('legend').replaceChildren(...used.map(k=>el('span',{},el('i',{className:'sw',style:`background:${col(k)}`}),nameOf(k))));
-  const max=Math.max(...bins.map(b=>b.total));
-  if(!max){$('chart').replaceChildren(el('div',{className:'empty'},m==='cost'?'No cost in this period.':'No usage in this period.'));return}
-  const W=Math.max(320,$('chart').clientWidth),H=270,l=60,rt=4,tp=10,bt=26,ph=H-tp-bt;
+  let i=0;for(const r of[...rows].sort((x,y)=>x.h-y.h)){while(i<bins.length-1&&r.h>=bins[i].b)i++;const v=money?costOf(r):r.input+r.output,k=colors[keyOf(r)]?keyOf(r):'Other';bins[i].by[k]=(bins[i].by[k]||0)+v;bins[i].total+=v}
+  const used=[...Object.keys(colors),'Other'].filter(k=>bins.some(b=>b.by[k]>0)),max=Math.max(...bins.map(b=>b.total));
   const raw=max/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw),top=Math.ceil(max/step)*step;
-  const y=(v)=>tp+ph*(1-v/top),bw=(W-l-rt)/bins.length,w=Math.min(24,Math.max(1,bw-2));
-  const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':$('chartTitle').textContent});
-  for(let v=0;v<=top+step/2;v+=step){s.append(svg('line',{x1:l,x2:W-rt,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'}));const tx=svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'});tx.textContent=m==='cost'?'$'+(v>=1e4?compact(v):!v||step>=1?full(+v.toFixed(2)):step>=.01?v.toFixed(2):+v.toPrecision(2)):compact(v);s.append(tx)}
   const month=(t)=>new Date(t).toLocaleDateString([],{month:'short',year:'numeric'}),long=end-start>9e7; // over a day, hours also need their date
-  const lab=(b)=>hourly?long&&!new Date(b.a).getHours()?dayText(b.a):hourText(b.a):unit==='month'?month(b.a):new Date(b.a).toLocaleDateString([],{month:'short',day:'numeric'});
-  const name=(b)=>hourly?(long?dayText(b.a)+', ':'')+hourText(b.a):unit==='month'?month(b.a):(unit==='week'?'week of ':'')+dayText(b.a);
-  const every=Math.max(1,Math.ceil(66/bw)),step24=[1,2,3,4,6,12].find(x=>x>=every)??24;
+  return{bins,used,max,step,top,unit,title:`${money?'Estimated cost':'Tokens'} per ${unit}`,fmt:money?usd:compact,
+    axis:(v)=>money?'$'+(v>=1e4?compact(v):!v||step>=1?full(+v.toFixed(2)):step>=.01?v.toFixed(2):+v.toPrecision(2)):compact(v),
+    label:(b)=>hourly?long&&!new Date(b.a).getHours()?dayText(b.a):hourText(b.a):unit==='month'?month(b.a):new Date(b.a).toLocaleDateString([],{month:'short',day:'numeric'}),
+    name:(b)=>hourly?(long?dayText(b.a)+', ':'')+hourText(b.a):unit==='month'?month(b.a):(unit==='week'?'week of ':'')+dayText(b.a),
+    labelled:(b,i,every)=>hourly?new Date(b.a).getHours()%([1,2,3,4,6,12].find(x=>x>=every)??24)===0:i%every===0};
+}
+function chart(){
+  $('tip').hidden=true; // the bar it points at is about to be replaced
+  const{bins,used,max,step,top,title,fmt,axis,label,name,labelled}=bars(view),col=(k)=>`var(${colors[k]||'--s8'})`;
+  $('chartTitle').textContent=title;
+  $('legend').replaceChildren(...used.map(k=>el('span',{},el('i',{className:'sw',style:`background:${col(k)}`}),nameOf(k))));
+  if(!max){$('chart').replaceChildren(el('div',{className:'empty'},ui.metric==='cost'?'No cost in this period.':'No usage in this period.'));return}
+  const W=Math.max(320,$('chart').clientWidth),H=270,l=60,rt=4,tp=10,bt=26,ph=H-tp-bt;
+  const y=(v)=>tp+ph*(1-v/top),bw=(W-l-rt)/bins.length,w=Math.min(24,Math.max(1,bw-2)),every=Math.max(1,Math.ceil(66/bw));
+  const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':title});
+  for(let v=0;v<=top+step/2;v+=step){s.append(svg('line',{x1:l,x2:W-rt,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'}));const tx=svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'});tx.textContent=axis(v);s.append(tx)}
   bins.forEach((b,i)=>{
     const g=svg('g',{class:'col',tabindex:0,role:'img','aria-label':`${name(b)}: ${fmt(b.total)}`}),x=l+i*bw+(bw-w)/2;
     g.append(svg('rect',{class:'hit',x:l+i*bw,y:tp,width:bw,height:ph}));
-    let acc=0;const ks=used.filter(k=>b.by[k]>0);
-    ks.forEach((k,j)=>{const y0=y(acc),y1=y(acc+=b.by[k]),last=j===ks.length-1,h=Math.max(y0-y1-(last||y0-y1<3?0:2),.5),yt=y0-h,r=last?Math.min(4,w/2,h):0;
-      g.append(svg('path',{d:`M${x},${y0}V${yt+r}q0,${-r} ${r},${-r}H${x+w-r}q${r},0 ${r},${r}V${y0}Z`,fill:col(k)}))});
+    const ks=used.filter(k=>b.by[k]>0);
+    for(const[k,d]of stack(b,ks,x,w,y))g.append(svg('path',{d,fill:col(k)}));
     const show=(px,py)=>{const tip=$('tip');tip.replaceChildren(el('div',{},el('b',{},fmt(b.total)),el('span',{},name(b))),...ks.slice().reverse().map(k=>el('div',{},el('i',{style:`background:${col(k)}`}),el('b',{},fmt(b.by[k])),el('span',{},nameOf(k)))));tip.hidden=false;const q=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-q.width-8,px+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-q.height-8,py-q.height/2))+'px'};
     g.onpointermove=(e)=>show(e.clientX,e.clientY);g.onfocus=()=>{const q=g.getBoundingClientRect();show(q.right,q.top+q.height/2)};g.onpointerleave=g.onblur=()=>$('tip').hidden=true;
     s.append(g);
-    if((hourly?new Date(b.a).getHours()%step24===0:i%every===0)&&l+i*bw+bw/2<W-18){const tx=svg('text',{x:l+i*bw+bw/2,y:H-6,'text-anchor':'middle'});tx.textContent=lab(b);s.append(tx)}
+    if(labelled(b,i,every)&&l+i*bw+bw/2<W-18){const tx=svg('text',{x:l+i*bw+bw/2,y:H-6,'text-anchor':'middle'});tx.textContent=label(b);s.append(tx)}
   });
   $('chart').replaceChildren(s);
 }
+// The outline of each part of one bar, with a small gap between parts and a rounded top.
+function stack(b,ks,x,w,y){
+  let acc=0;
+  return ks.map((k,j)=>{const y0=y(acc),y1=y(acc+=b.by[k]),last=j===ks.length-1,h=Math.max(y0-y1-(last||y0-y1<3?0:2),.5),yt=y0-h,r=last?Math.min(4,w/2,h):0;
+    return[k,`M${x},${y0}V${yt+r}q0,${-r} ${r},${-r}H${x+w-r}q${r},0 ${r},${r}V${y0}Z`]});
+}
+
+/* Compared to the same length of time just before. A period still running is only compared up to the same point. */
+function compare(mine,start,end,days,cost){
+  if(ui.range==='all')return null;
+  const back=(t)=>Number.isInteger(days)?plus(t,-days):new Date(t-(end-start)),a=back(start),b=back(Math.min(end,Date.now()));
+  if(earliest(mine)>a)return null;
+  let was=0;for(const r of mine)if(r.h>=+a&&r.h<+b)was+=costOf(r)*Math.min(1,(b-r.h)/36e5);
+  if(!was)return null;
+  const hours=Math.round((end-start)/36e5),than=ui.range==='today'?'yesterday by this time':days===1?'the day before':days%1?`the ${hours===1?'hour':hours+' hours'} before`:`the ${days} days before`;
+  const x=cost/was,p=Math.round(Math.abs(x-1)*100);
+  return{text:!p?`About the same as ${than}`:x>=10?`▲ ${full(Math.round(x))}x ${than}`:`${x>1?'▲':'▼'} ${p}% vs ${than}`,title:`${usd(was)} ${than}`,was};
+}
+
+/* Plan value: usage at API prices against the monthly price for the same days, counted from each app's first use. */
+const fees=()=>{try{return JSON.parse(localStorage.fees)??{}}catch{return{}}};
+function planValue(rows,start,end){
+  const set=fees(),inView=Object.keys(D.sources).filter(a=>(ui.app==='all'||ui.app===a)&&D.rows.some(r=>r.source===a)),paid=inView.filter(a=>set[a]>0);
+  if(!paid.length)return null;
+  let cost=0,due=0,monthly=0;
+  for(const r of rows)if(paid.includes(r.source))cost+=costOf(r);
+  for(const a of paid){monthly+=set[a];due+=set[a]*Math.max(0,end-Math.max(start,earliest(D.rows.filter(r=>r.source===a))))/864e5/(365.25/12)}
+  if(!due)return null;
+  const x=cost/due,times=x<.1?'Under 0.1x':`About ${x>=10?full(Math.round(x)):+x.toFixed(1)}x`,only=paid.length<inView.length?' for '+paid.map(a=>D.sources[a]).join(' and '):'';
+  return{x,times,text:`${times} what you pay${only} (${usd(monthly).replace('.00','')} a month)`};
+}
+function editFees(){
+  const set=fees();
+  $('fees').replaceChildren(...Object.entries(D.sources).filter(([a])=>D.rows.some(r=>r.source===a)).map(([a,name])=>el('label',{className:'fee'},name,el('input',{type:'number',min:0,max:100000,step:'any',placeholder:'0',value:set[a]??'',oninput(e){
+    const v=e.target.valueAsNumber,now=fees();if(!e.target.checkValidity())return;if(v>0)now[a]=v;else delete now[a];localStorage.fees=JSON.stringify(now);render()}}))));
+  $('feeBox').showModal();
+}
+
+/* Export and share */
+function download(blob,name){const url=URL.createObjectURL(blob);el('a',{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),6e4)}
+const fileName=(end)=>{const a=iso(view.start),b=iso(new Date(view.end-1));return`usage-${ui.app==='all'?'':ui.app+'-'}${a}${a===b?'':'-to-'+b}.${end}`};
+function csv(){
+  // Spreadsheets run text that starts like a formula, so such names get a quote mark in front.
+  const text=(v)=>{const s=String(v??'').replace(/\s+/g,' ');return'"'+(/^[=+\-@]/.test(s.trim())?"'":'')+s.replaceAll('"','""')+'"'},time=(t)=>{const d=new Date(t);return`${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  const lines=[...view.rows].sort((a,b)=>a.h-b.h).map(r=>{const c=D.sessions[r.root]??{};return[time(r.h),text(D.sources[r.source]),text(r.model),text(r.effort),text(r.tier==='fast'?'fast':'standard'),r.sub?'yes':'no',text(c.title||'Untitled chat'),text(c.project),r.n,r.input-r.cached-r.write,r.write,r.cached,r.output,r.reasoning,r.unpriced?'':+costOf(r).toFixed(6)].join()});
+  return['Hour,App,Model,Effort,Speed,Sub-agent,Chat,Folder,Requests,New input tokens,Cache write tokens,Cached input tokens,Output tokens,Reasoning tokens (part of output),Estimated cost USD',...lines].join('\r\n')+'\r\n';
+}
+$('export').onclick=()=>download(new Blob(['\uFEFF',csv()],{type:'text/csv;charset=utf-8'}),fileName('csv'));
+
+function periodText(){
+  const{start,end}=view,year=(t)=>dayText(t).includes(String(new Date(t).getFullYear()))?'':', '+new Date(t).getFullYear();
+  if(ui.range==='all')return`All time, since ${dayText(start)}${year(start)}`;
+  const whole=!start.getHours()&&!end.getHours(),last=whole?plus(end,-1):end,text=(t)=>dayText(t)+(whole?'':' '+hourText(t));
+  return(text(start)===text(last)?text(last):`${text(start)} to ${text(last)}`)+(whole?year(last):'');
+}
+/* The picture never shows chat or folder names. */
+function drawCard(){
+  const W=1200,H=675,c=$('card'),g=c.getContext('2d'),css=getComputedStyle(document.documentElement),v=(k)=>css.getPropertyValue(k).trim(),{t,rows}=view;
+  c.width=W*2;c.height=H*2;g.scale(2,2);
+  const say=(s,x,y,size,color='--ink',weight=400,align='left',room=2000)=>{g.font=`${weight} ${size}px system-ui,"Segoe UI",sans-serif`;g.fillStyle=v(color);g.textAlign=align;while(s.length>4&&g.measureText(s).width>room)s=s.slice(0,-2).trimEnd()+'…';g.fillText(s,x,y);return g.measureText(s).width};
+  const box=(x,y,w,h,r,color)=>{g.fillStyle=v(color);g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+  g.fillStyle=v('--page');g.fillRect(0,0,W,H);
+  box(48,40,26,26,5,'--s1');g.strokeStyle='#fff';g.lineWidth=3.2;for(const[x,y]of[[54.5,53],[61,46.5],[67.5,49.8]]){g.beginPath();g.moveTo(x,59.5);g.lineTo(x,y);g.stroke()}
+  say('Global Usage Tracker',84,60,20,'--ink',600);say((ui.app==='all'?'':D.sources[ui.app]+' · ')+periodText(),W-48,60,20,'--ink2',400,'right');
+  say('Estimated API cost',48,116,18,'--ink2');say(usd(t.cost),46,180,66,'--ink',650);
+  const plan=$('withPlan').checked&&planValue(rows,view.start,view.end),facts=[['Tokens',compact(t.tokens)],['Requests',full(t.n)],...(plan?[['Plan value',plan.times.replace('About ','')]]:[])];
+  facts.reverse().forEach(([k,n],i)=>{const x=W-48-i*200;say(k,x,132,18,'--ink2',400,'right');say(n,x,170,34,'--ink',600,'right')});
+  const b=bars(view),l=122,r=W-48,tp=250,bt=506,y=(n)=>tp+(bt-tp)*(1-n/b.top),bw=(r-l)/b.bins.length,w=Math.min(34,Math.max(1,bw-Math.min(4,bw*.2))),every=Math.max(1,Math.ceil(92/bw));
+  say(b.title,48,226,18,'--ink',600);
+  if(b.max){
+    for(let n=0;n<=b.top+b.step/2;n+=b.step){g.fillStyle=v(n?'--grid':'--axis');g.fillRect(l,y(n)-.5,r-l,1);say(b.axis(n),l-12,y(n)+5,15,'--ink2',400,'right')}
+    b.bins.forEach((bin,i)=>{for(const[k,d]of stack(bin,b.used.filter(k=>bin.by[k]>0),l+i*bw+(bw-w)/2,w,y)){g.fillStyle=v(colors[k]||'--s8');g.fill(new Path2D(d))}
+      if(b.labelled(bin,i,every)&&l+i*bw+bw/2<r-24)say(b.label(bin),l+i*bw+bw/2,bt+26,15,'--ink2',400,'center')});
+  }else say('No cost in this period.',W/2,380,18,'--ink2',400,'center');
+  let x=48;for(const k of b.used){box(x,558,13,13,3,colors[k]||'--s8');x+=20+say(nameOf(k),x+20,570,16,'--ink2')+24}
+  // The biggest models, or nothing extra when the legend already lists models.
+  const top=[...group(rows,r=>r.source+' '+r.model)].sort(byCost).slice(0,3).map(([,a])=>a);
+  x=48;say('Top models',x,622,16,'--ink2');x+=108;for(const a of top){x+=say(a.model,x,622,16,'--ink',600)+8;x+=say(a.unpriced?compact(a.tokens)+' tokens':usd(a.cost),x,622,16,'--ink2')+28}
+  c.setAttribute('aria-label',`${periodText()}: ${usd(t.cost)}, ${compact(t.tokens)} tokens, ${full(t.n)} requests`);
+}
+const picture=()=>new Promise((ok,no)=>$('card').toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));
+$('share').onclick=()=>{$('shareSaid').textContent='';$('withPlanBox').hidden=!planValue(view.rows,view.start,view.end);drawCard();$('shareBox').showModal()};
+$('withPlan').onchange=drawCard;$('shareClose').onclick=()=>$('shareBox').close();
+$('shareSave').onclick=async()=>download(await picture(),fileName('png'));
+$('shareCopy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':picture()})]);$('shareSaid').textContent='Copied'}catch{$('shareSaid').textContent='Couldn’t copy. Use Save instead.'}};
+for(const id of['shareBox','feeBox'])$(id).addEventListener('click',(e)=>{if(e.target===$(id)){const q=$(id).getBoundingClientRect();if(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)$(id).close()}}); // a click outside closes it
 
 const table=(node,heads,body)=>node.replaceChildren(el('thead',{},el('tr',{},...heads.map(h=>el('th',{scope:'col'},h)))),el('tbody',{},...body.map(r=>el('tr',{},...r.map(c=>c instanceof Node?c:el('td',{},c))))));
 const byCost=(a,b)=>b[1].cost-a[1].cost||b[1].tokens-a[1].tokens;
 function modelTable(rows,t){
   table($('models'),['Model',...(ui.app==='all'?['App']:[]),'Requests','New input',...(t.write?['Cache writes']:[]),'Cached input','Output','Total tokens','Est. cost'],[...group(rows,r=>r.source+' '+r.model)].sort(byCost).map(([,a])=>[a.model,a]).map(([k,a])=>[
     el('td',{},el('i',{className:'sw',style:`background:var(${colors[keyOf(a)]||'--s8'})`}),k),...(ui.app==='all'?[D.sources[a.source]]:[]),full(a.n),compact(a.input-a.cached-a.write),...(t.write?[compact(a.write)]:[]),compact(a.cached),compact(a.output),compact(a.tokens),D.free.includes(k)?'Free':a.unpriced?'No price':usd(a.cost)]));
+}
+const EFFORT={'':'Not recorded',xhigh:'Extra high','extra-low':'Extra low'};
+function effortTable(rows,t){
+  table($('models'),['Effort','Requests','New input',...(t.write?['Cache writes']:[]),'Cached input','Output','Total tokens','Share of cost','Est. cost'],[...group(rows,r=>r.effort||'')].sort(byCost).map(([k,a])=>[
+    EFFORT[k]??k[0].toUpperCase()+k.slice(1),full(a.n),compact(a.input-a.cached-a.write),...(t.write?[compact(a.write)]:[]),compact(a.cached),compact(a.output),compact(a.tokens),pct(a.cost,t.cost),usd(a.cost)]));
 }
 function chatTable(rows,t){
   const q=$('q').value.trim().toLowerCase();
