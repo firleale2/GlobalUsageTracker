@@ -1,0 +1,531 @@
+{
+  "unit": "USD per 1M tokens",
+  "sources": [
+    {
+      "name": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "checked": "2026-12-26"
+    },
+    {
+      "name": "Anthropic",
+      "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checked": "2026-12-26"
+    },
+    {
+      "name": "Google",
+      "url": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checked": "2026-12-26"
+    }
+  ],
+  "models": {
+    "gpt-6.3-astra": {
+      "standard": {
+        "input": 8,
+        "cached": 0.4,
+        "output": 40,
+        "cacheWrite": 10
+      },
+      "long": {
+        "input": 16,
+        "cached": 0.8,
+        "output": 60
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6.2-astra": {
+      "standard": {
+        "input": 8,
+        "cached": 0.4,
+        "output": 40,
+        "cacheWrite": 10
+      },
+      "long": {
+        "input": 16,
+        "cached": 0.8,
+        "output": 60
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6-astra": {
+      "standard": {
+        "input": 10,
+        "cached": 1,
+        "output": 50,
+        "cacheWrite": 12.5
+      },
+      "long": {
+        "input": 20,
+        "cached": 2,
+        "output": 75
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6.2-sol": {
+      "standard": {
+        "input": 2,
+        "cached": 0.1,
+        "output": 10,
+        "cacheWrite": 2.5
+      },
+      "long": {
+        "input": 4,
+        "cached": 0.2,
+        "output": 15
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6.1-sol": {
+      "standard": {
+        "input": 2,
+        "cached": 0.1,
+        "output": 10,
+        "cacheWrite": 2.5
+      },
+      "long": {
+        "input": 4,
+        "cached": 0.2,
+        "output": 15
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6-sol": {
+      "standard": {
+        "input": 2,
+        "cached": 0.2,
+        "output": 10,
+        "cacheWrite": 2.5
+      },
+      "long": {
+        "input": 4,
+        "cached": 0.4,
+        "output": 15
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6.1-terra": {
+      "standard": {
+        "input": 1,
+        "cached": 0.05,
+        "output": 5,
+        "cacheWrite": 1.25
+      },
+      "long": {
+        "input": 2,
+        "cached": 0.1,
+        "output": 7.5
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-6-luna": {
+      "standard": {
+        "input": 0.1,
+        "cached": 0.01,
+        "output": 0.5,
+        "cacheWrite": 0.125
+      },
+      "long": {
+        "input": 0.2,
+        "cached": 0.02,
+        "output": 0.75
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-5.6-sol": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 30,
+        "cacheWrite": 6.25
+      },
+      "long": {
+        "input": 10,
+        "cached": 1,
+        "output": 45
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-5.6-terra": {
+      "standard": {
+        "input": 2,
+        "cached": 0.2,
+        "output": 12,
+        "cacheWrite": 2.5
+      },
+      "long": {
+        "input": 4,
+        "cached": 0.4,
+        "output": 18
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-5.6-luna": {
+      "standard": {
+        "input": 0.2,
+        "cached": 0.02,
+        "output": 1.2,
+        "cacheWrite": 0.25
+      },
+      "long": {
+        "input": 0.4,
+        "cached": 0.04,
+        "output": 1.8
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-5.5": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 30
+      },
+      "long": {
+        "input": 10,
+        "cached": 1,
+        "output": 45
+      },
+      "fastMultiplier": 2.5,
+      "longThreshold": 272000
+    },
+    "gpt-5.5-pro": {
+      "standard": {
+        "input": 30,
+        "cached": 30,
+        "output": 180
+      },
+      "long": {
+        "input": 60,
+        "cached": 60,
+        "output": 270
+      },
+      "longThreshold": 272000
+    },
+    "gpt-5.4": {
+      "standard": {
+        "input": 2.5,
+        "cached": 0.25,
+        "output": 15
+      },
+      "long": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 22.5
+      },
+      "fastMultiplier": 2,
+      "longThreshold": 272000
+    },
+    "gpt-5.4-pro": {
+      "standard": {
+        "input": 30,
+        "cached": 30,
+        "output": 180
+      },
+      "long": {
+        "input": 60,
+        "cached": 60,
+        "output": 270
+      },
+      "longThreshold": 272000
+    },
+    "gpt-5.4-mini": {
+      "standard": {
+        "input": 0.75,
+        "cached": 0.075,
+        "output": 4.5
+      },
+      "fastMultiplier": 2
+    },
+    "gpt-5.4-nano": {
+      "standard": {
+        "input": 0.2,
+        "cached": 0.02,
+        "output": 1.25
+      }
+    },
+    "gpt-5.3-codex": {
+      "standard": {
+        "input": 1.75,
+        "cached": 0.175,
+        "output": 14
+      },
+      "fastMultiplier": 2
+    },
+    "gpt-5.2": {
+      "standard": {
+        "input": 1.75,
+        "cached": 0.175,
+        "output": 14
+      },
+      "fastMultiplier": 2
+    },
+    "gpt-5.1": {
+      "standard": {
+        "input": 1.25,
+        "cached": 0.125,
+        "output": 10
+      },
+      "fastMultiplier": 2
+    },
+    "codex-auto-review": {
+      "standard": {
+        "input": 0,
+        "cached": 0,
+        "output": 0
+      },
+      "free": true
+    },
+    "claude-fable-5-2": {
+      "standard": {
+        "input": 8,
+        "cached": 0.2,
+        "output": 40,
+        "cacheWrite": 10,
+        "cacheWrite1h": 16
+      },
+      "fastMultiplier": 2
+    },
+    "claude-fable-5-1": {
+      "standard": {
+        "input": 10,
+        "cached": 0.25,
+        "output": 50,
+        "cacheWrite": 12.5,
+        "cacheWrite1h": 20
+      }
+    },
+    "claude-fable-5": {
+      "standard": {
+        "input": 10,
+        "cached": 1,
+        "output": 50,
+        "cacheWrite": 12.5,
+        "cacheWrite1h": 20
+      }
+    },
+    "claude-opus-5-6": {
+      "standard": {
+        "input": 4,
+        "cached": 0.2,
+        "output": 20,
+        "cacheWrite": 5,
+        "cacheWrite1h": 8
+      },
+      "fastMultiplier": 2
+    },
+    "claude-opus-5-5": {
+      "standard": {
+        "input": 4,
+        "cached": 0.2,
+        "output": 20,
+        "cacheWrite": 5,
+        "cacheWrite1h": 8
+      },
+      "fastMultiplier": 2
+    },
+    "claude-opus-5": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 25,
+        "cacheWrite": 6.25,
+        "cacheWrite1h": 10
+      },
+      "fastMultiplier": 2
+    },
+    "claude-opus-4-8": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 25,
+        "cacheWrite": 6.25,
+        "cacheWrite1h": 10
+      }
+    },
+    "claude-opus-4-7": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 25,
+        "cacheWrite": 6.25,
+        "cacheWrite1h": 10
+      }
+    },
+    "claude-opus-4-6": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 25,
+        "cacheWrite": 6.25,
+        "cacheWrite1h": 10
+      }
+    },
+    "claude-opus-4-5-20251101": {
+      "standard": {
+        "input": 5,
+        "cached": 0.5,
+        "output": 25,
+        "cacheWrite": 6.25,
+        "cacheWrite1h": 10
+      }
+    },
+    "claude-sonnet-5-6": {
+      "standard": {
+        "input": 2,
+        "cached": 0.1,
+        "output": 10,
+        "cacheWrite": 2.5,
+        "cacheWrite1h": 4
+      }
+    },
+    "claude-sonnet-5-5": {
+      "standard": {
+        "input": 2,
+        "cached": 0.1,
+        "output": 10,
+        "cacheWrite": 2.5,
+        "cacheWrite1h": 4
+      }
+    },
+    "claude-sonnet-5": {
+      "standard": {
+        "input": 2,
+        "cached": 0.2,
+        "output": 10,
+        "cacheWrite": 2.5,
+        "cacheWrite1h": 4
+      }
+    },
+    "claude-sonnet-4-6": {
+      "standard": {
+        "input": 3,
+        "cached": 0.3,
+        "output": 15,
+        "cacheWrite": 3.75,
+        "cacheWrite1h": 6
+      }
+    },
+    "claude-sonnet-4-5-20250929": {
+      "standard": {
+        "input": 3,
+        "cached": 0.3,
+        "output": 15,
+        "cacheWrite": 3.75,
+        "cacheWrite1h": 6
+      }
+    },
+    "claude-haiku-4-5-20251001": {
+      "standard": {
+        "input": 1,
+        "cached": 0.1,
+        "output": 5,
+        "cacheWrite": 1.25,
+        "cacheWrite1h": 2
+      }
+    },
+    "claude-haiku-5-5": {
+      "standard": {
+        "input": 0.1,
+        "cached": 0.01,
+        "output": 0.5,
+        "cacheWrite": 0.125,
+        "cacheWrite1h": 0.2
+      },
+      "long": {
+        "input": 0.5,
+        "cached": 0.05,
+        "output": 2.5,
+        "cacheWrite": 0.625,
+        "cacheWrite1h": 1
+      },
+      "longThreshold": 100000
+    },
+    "gemini-4-carbon": {
+      "standard": {
+        "input": 4,
+        "cached": 0.2,
+        "output": 20
+      }
+    },
+    "gemini-4-neon": {
+      "standard": {
+        "input": 3,
+        "cached": 0.15,
+        "output": 15
+      }
+    },
+    "gemini-4-hydrogen": {
+      "standard": {
+        "input": 1.5,
+        "cached": 0.075,
+        "output": 7.5
+      }
+    },
+    "gemini-helium": {
+      "standard": {
+        "input": 1.5,
+        "cached": 0.075,
+        "output": 7.5
+      }
+    },
+    "gemini-3.5-flash-lite": {
+      "standard": {
+        "input": 0.3,
+        "cached": 0.03,
+        "output": 2.5
+      }
+    },
+    "gemini-3.1-flash-lite": {
+      "standard": {
+        "input": 0.25,
+        "cached": 0.025,
+        "output": 1.5
+      }
+    },
+    "gemini-3-flash-preview": {
+      "standard": {
+        "input": 0.5,
+        "cached": 0.05,
+        "output": 3
+      }
+    },
+    "gemini-3.1-pro-preview": {
+      "standard": {
+        "input": 2,
+        "cached": 0.2,
+        "output": 12
+      },
+      "long": {
+        "input": 4,
+        "cached": 0.4,
+        "output": 18
+      },
+      "longThreshold": 200000
+    },
+    "gemini-3.8-flash": {
+      "standard": {
+        "input": 1.5,
+        "cached": 0.15,
+        "output": 7.5
+      },
+      "note": "Price from 2027-01-01. Half this until 2026-12-31."
+    },
+    "gemini-3.6-flash": {
+      "standard": {
+        "input": 1.5,
+        "cached": 0.15,
+        "output": 7.5
+      },
+      "note": "Price from 2027-01-01. Half this until 2026-12-31."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Your usage history and chat IDs: never commit this
+data/
+*.sqlite
+*.sqlite-*
+
+node_modules/
+*.log
+.DS_Store
+
+# Rust build output
+rust/target/
+*.exe

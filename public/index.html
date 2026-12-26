@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Global Usage Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23257de0'/><path d='M4 12V8M8 12V4M12 12V6' stroke='white' stroke-width='2'/></svg>">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.1);--wash:rgba(11,11,11,.05);--track:#cce3fd;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#9a9a9a;--warn:#fbb315;--crit:#dc3c3d;--o1:#0f4a96;--o2:#2370cd;--o3:#519ced;--o4:#84b9f3}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.1);--wash:rgba(255,255,255,.07);--track:#0e3d7e;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#7a7a7a;--o1:#9dc8f7;--o2:#519ced;--o3:#2370cd;--o4:#1757ac}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:24px 24px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:20px}
+h1{font-size:20px;font-weight:600;margin:0}h2{font-size:15px;font-weight:600;margin:0}
+.muted{color:var(--ink2)}#state{margin-left:auto;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;background:var(--surface);padding:2px}
+.seg button{font:inherit;font-size:13px;color:var(--ink2);background:none;border:0;border-radius:6px;padding:5px 11px;cursor:pointer}
+.seg button:hover{background:var(--wash)}.seg button[aria-pressed=true]{background:var(--wash);color:var(--ink);font-weight:600}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:20px;margin-bottom:16px}
+.top{display:grid;grid-template-columns:minmax(260px,1.1fr) 2fr;gap:28px}
+.hero{font-size:46px;font-weight:600;line-height:1.1;letter-spacing:-.02em;margin:4px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.tiles b{display:block;font-size:22px;font-weight:600;margin-top:2px}
+.tiles small,.muted small{font-size:12px;color:var(--ink2)}
+.split{display:flex;gap:2px;height:8px;margin:20px 0 10px}.split i{border-radius:4px;min-width:3px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink2)}.keys b{color:var(--ink);font-weight:600}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+svg{display:block;width:100%;height:270px}svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.col .hit{fill:transparent}.col:hover .hit,.col:focus .hit{fill:var(--wash)}.col{outline:none}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th{font-weight:500;color:var(--ink2);font-size:12px;text-align:right;padding:6px 10px;border-bottom:1px solid var(--axis);white-space:nowrap}
+td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:0}tr:last-child td{border-bottom:0}
+td.name{white-space:normal;min-width:240px}td.name small{display:block;color:var(--ink2);font-size:12px}
+input{font:inherit;font-size:13px;color:inherit;background:var(--page);border:1px solid var(--ring);border-radius:8px;padding:6px 10px;width:220px}
+.more{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--ring);border-radius:8px;padding:6px 12px;margin-top:12px;cursor:pointer}.more:hover{background:var(--wash)}
+.meter{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;border-radius:4px;background:var(--s1)}
+#tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--ring);box-shadow:0 6px 24px rgba(0,0,0,.16);border-radius:8px;padding:10px 12px;font-size:13px;min-width:180px;z-index:9}
+#tip div{display:flex;align-items:center;gap:8px}#tip div b{font-weight:600;font-variant-numeric:tabular-nums}#tip div span{color:var(--ink2)}#tip i{width:12px;height:3px;border-radius:2px;flex:none}
+.note{font-size:13px;color:var(--ink2);max-width:80ch}.note a{color:inherit}.empty{padding:40px 0;text-align:center;color:var(--ink2)}
+[hidden]{display:none!important}
+@media(max-width:820px){.top{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,1fr)}main{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Global Usage Tracker</h1>
+  <div class="seg" id="range" role="group" aria-label="Date range"></div>
+  <div class="seg" id="apps" role="group" aria-label="App" hidden></div>
+  <span id="state" class="muted" role="status">Starting…</span>
+</header>
+<div id="app" hidden>
+  <section class="card">
+    <div class="top">
+      <div><span class="muted">Estimated API cost</span><div class="hero" id="cost"></div><span class="muted" id="costSub"></span></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div class="split" id="split"></div><div class="keys" id="splitKeys"></div>
+  </section>
+  <section class="card">
+    <div class="bar"><h2 id="chartTitle"></h2><div class="seg" id="metric" role="group" aria-label="Chart measure"></div></div>
+    <div id="chart"></div><div class="keys" id="legend" style="margin-top:10px"></div>
+  </section>
+  <section class="card"><div class="bar"><h2>By model</h2></div><div class="scroll"><table id="models"></table></div></section>
+  <section class="card">
+    <div class="bar"><h2>By chat</h2><input id="q" type="search" placeholder="Search chats or folders" aria-label="Search chats or folders"></div>
+    <div class="scroll"><table id="chats"></table></div><button class="more" id="more" hidden></button>
+  </section>
+  <p class="note" id="note"></p>
+</div>
+</main>
+<div id="tip" hidden></div>
+<script>
+const $=(id)=>document.getElementById(id);
+const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);for(const k in attrs)k==='style'?n.style.cssText=attrs[k]:k in n?n[k]=attrs[k]:n.setAttribute(k,attrs[k]);n.append(...kids.filter(x=>x!=null));return n};
+const svg=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n};
+const usd=(v)=>v>0&&v<.01?'<$0.01':v.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const compact=(v)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:v>=1e9?2:1}).format(v);
+const full=(v)=>v.toLocaleString('en-US');
+const pct=(a,b)=>b?(a/b*100).toFixed(a/b>=.9995||a/b<.1?1:0)+'%':'–';
+const RANGES=[['today','Today'],['7','7 days'],['30','30 days'],['90','90 days'],['all','All time']];
+let D,palettes={},colors={},keyOf,nameOf,ui={range:localStorage.range||'30',metric:localStorage.metric||'cost',app:localStorage.app||'all',all:false};
+
+function buttons(host,opts,key){host.replaceChildren(...opts.map(([v,t])=>{const b=el('button',{type:'button',onclick(){ui[key]=v;localStorage[key]=v;buttons(host,opts,key);render()}},t);b.setAttribute('aria-pressed',ui[key]===v);return b}))}
+buttons($('range'),RANGES,'range');buttons($('metric'),[['cost','Cost'],['tokens','Tokens']],'metric');
+$('q').oninput=()=>{ui.all=false;render()};$('more').onclick=()=>{ui.all=!ui.all;render()};
+
+const day=(t)=>{const d=new Date(t);d.setHours(0,0,0,0);return d};
+const plus=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const zero=()=>({n:0,input:0,cached:0,write:0,output:0,reasoning:0,cFresh:0,cWrite:0,cCached:0,cOut:0,cost:0,tokens:0,unpriced:0,sub:0});
+function add(a,r){for(const k of['n','input','cached','write','output','reasoning','cFresh','cWrite','cCached','cOut'])a[k]+=r[k];const t=r.input+r.output,c=costOf(r);a.tokens+=t;a.cost+=c;if(r.sub)a.sub+=c;if(r.unpriced)a.unpriced+=t}
+const costOf=(r)=>r.cFresh+r.cWrite+r.cCached+r.cOut;
+const group=(rows,f)=>{const m=new Map();for(const r of rows){const k=f(r);let a=m.get(k);if(!a)m.set(k,a=zero());add(a,r);a.last=Math.max(a.last||0,r.h);a.source=r.source;a.model=r.model}return m};
+
+function render(){
+  if(!D)return;
+  const every=ui.app==='all',mine=every?D.rows:D.rows.filter(r=>r.source===ui.app);
+  colors=palettes[ui.app];keyOf=every?(r)=>r.source:(r)=>r.model;nameOf=every?(k)=>D.sources[k]??k:(k)=>k;
+  const today=day(Date.now()),end=plus(today,1);
+  const start=ui.range==='today'?today:ui.range==='all'?day(mine.reduce((m,r)=>Math.min(m,r.h),Date.now())):plus(today,1-ui.range);
+  const rows=mine.filter(r=>r.h>=+start&&r.h<+end),t=zero();rows.forEach(r=>add(t,r));
+  $('cost').textContent=usd(t.cost);
+  const days=Math.round((end-start)/864e5);
+  $('costSub').textContent=ui.range==='today'?'so far today':`${usd(t.cost/days)} a day on average`;
+  const tile=(l,v,s,title)=>el('div',{title:title||''},el('span',{className:'muted'},l),el('b',{},v),el('small',{},s));
+  const tiles=[tile('Total tokens',compact(t.tokens),`${full(t.n)} requests`,full(t.tokens)),
+    tile('Input tokens',compact(t.input),`${pct(t.cached,t.input)} cached`,full(t.input)),
+    tile('Output tokens',compact(t.output),`${pct(t.reasoning,t.output)} reasoning`,full(t.output))];
+  const L=D.limit;
+  if(L&&(every||ui.app==='codex')){const p=L.primary,over=p.resets_at*1000<Date.now(),used=over?0:p.used_percent,w=p.window_minutes;
+    const c=used>=90?'var(--crit)':used>=75?'var(--warn)':'';
+    tiles.push(el('div',{},el('span',{className:'muted'},w===10080?'Codex weekly limit':`Codex ${w>=1440?w/1440+'-day':w/60+'-hour'} limit`),el('b',{},over?'Reset':`${Math.round(used)}% used`),
+      el('small',{},over?'no usage seen since':`resets ${new Date(p.resets_at*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric'})}`),
+      el('div',{className:'meter'},el('i',{style:`width:${Math.min(100,used)}%;${c?'background:'+c:''}`}))))}
+  $('tiles').replaceChildren(...tiles);
+  const parts=[['Output',t.cOut,'--o1'],['New input',t.cFresh,'--o2'],['Cache writes',t.cWrite,'--o3'],['Cached input',t.cCached,'--o4']].filter(p=>p[1]>0);
+  $('split').replaceChildren(...parts.map(p=>el('i',{style:`flex:${p[1]/t.cost} 1 0;background:var(${p[2]})`})));
+  $('splitKeys').replaceChildren(...parts.map(p=>el('span',{},el('i',{className:'sw',style:`background:var(${p[2]})`}),p[0]+' ',el('b',{},usd(p[1])))));
+  chart(rows,start,end,days);
+  modelTable(rows,t);chatTable(rows,t);
+  $('note').replaceChildren(`Estimate only: this is what the same tokens would cost at API list prices, not what your plans charge you. It includes sub-agents, fast mode, cache writes and higher long-context rates. Prices: `,...D.prices.flatMap((p,i)=>[i?', ':'',el('a',{href:p.url,target:'_blank',rel:'noopener'},p.name),` (checked ${p.checked})`]),`. Edit prices.json to change them. Only work logged on this computer is counted.`,t.unpriced?` ${compact(t.unpriced)} tokens came from models with no price in prices.json and are not in the cost.`:'');
+}
+
+function chart(rows,start,end,days){
+  const hourly=ui.range==='today',weekly=days>95,m=ui.metric,fmt=m==='cost'?usd:compact;
+  const cur=new Date(start),bins=[];
+  while(cur<end){const a=+cur;if(hourly)cur.setHours(cur.getHours()+1);else cur.setDate(cur.getDate()+(weekly?7:1));bins.push({a,b:Math.min(+cur,+end),by:{},total:0})}
+  let i=0;for(const r of[...rows].sort((x,y)=>x.h-y.h)){while(i<bins.length-1&&r.h>=bins[i].b)i++;const v=m==='cost'?costOf(r):r.input+r.output,k=colors[keyOf(r)]?keyOf(r):'Other';bins[i].by[k]=(bins[i].by[k]||0)+v;bins[i].total+=v}
+  $('chartTitle').textContent=`${m==='cost'?'Estimated cost':'Tokens'} per ${hourly?'hour':weekly?'week':'day'}`;
+  const order=[...Object.keys(colors),'Other'],used=order.filter(k=>bins.some(b=>b.by[k]>0));
+  const col=(k)=>`var(${colors[k]||'--s8'})`;
+  $('legend').replaceChildren(...used.map(k=>el('span',{},el('i',{className:'sw',style:`background:${col(k)}`}),nameOf(k))));
+  const max=Math.max(...bins.map(b=>b.total));
+  if(!max){$('chart').replaceChildren(el('div',{className:'empty'},m==='cost'?'No cost in this period.':'No usage in this period.'));return}
+  const W=Math.max(320,$('chart').clientWidth),H=270,l=60,rt=4,tp=10,bt=26,ph=H-tp-bt;
+  const raw=max/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw),top=Math.ceil(max/step)*step;
+  const y=(v)=>tp+ph*(1-v/top),bw=(W-l-rt)/bins.length,w=Math.min(24,Math.max(1,bw-2));
+  const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':$('chartTitle').textContent});
+  for(let v=0;v<=top+step/2;v+=step){s.append(svg('line',{x1:l,x2:W-rt,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'}));const tx=svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'});tx.textContent=m==='cost'?'$'+(v>=1e4?compact(v):+v.toFixed(2)>=1||!v?full(+v.toFixed(2)):v.toPrecision(1)):compact(v);s.append(tx)}
+  const lab=(b)=>hourly?new Date(b.a).toLocaleTimeString([],{hour:'numeric'}):new Date(b.a).toLocaleDateString([],{month:'short',day:'numeric'});
+  const every=Math.max(1,Math.ceil(66/bw));
+  bins.forEach((b,i)=>{
+    const g=svg('g',{class:'col',tabindex:0,role:'img','aria-label':`${lab(b)}: ${fmt(b.total)}`}),x=l+i*bw+(bw-w)/2;
+    g.append(svg('rect',{class:'hit',x:l+i*bw,y:tp,width:bw,height:ph}));
+    let acc=0;const ks=used.filter(k=>b.by[k]>0);
+    ks.forEach((k,j)=>{const y0=y(acc),y1=y(acc+=b.by[k]),last=j===ks.length-1,h=Math.max(y0-y1-(last||y0-y1<3?0:2),.5),yt=y0-h,r=last?Math.min(4,w/2,h):0;
+      g.append(svg('path',{d:`M${x},${y0}V${yt+r}q0,${-r} ${r},${-r}H${x+w-r}q${r},0 ${r},${r}V${y0}Z`,fill:col(k)}))});
+    const show=(px,py)=>{const tip=$('tip');tip.replaceChildren(el('div',{},el('b',{},fmt(b.total)),el('span',{},weekly?`week of ${lab(b)}`:lab(b))),...ks.slice().reverse().map(k=>el('div',{},el('i',{style:`background:${col(k)}`}),el('b',{},fmt(b.by[k])),el('span',{},nameOf(k)))));tip.hidden=false;const q=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-q.width-8,px+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-q.height-8,py-q.height/2))+'px'};
+    g.onpointermove=(e)=>show(e.clientX,e.clientY);g.onfocus=()=>{const q=g.getBoundingClientRect();show(q.right,q.top+q.height/2)};g.onpointerleave=g.onblur=()=>$('tip').hidden=true;
+    s.append(g);
+    if(i%every===0&&l+i*bw+bw/2<W-18){const tx=svg('text',{x:l+i*bw+bw/2,y:H-6,'text-anchor':'middle'});tx.textContent=lab(b);s.append(tx)}
+  });
+  $('chart').replaceChildren(s);
+}
+
+const table=(node,heads,body)=>node.replaceChildren(el('thead',{},el('tr',{},...heads.map(h=>el('th',{scope:'col'},h)))),el('tbody',{},...body.map(r=>el('tr',{},...r.map(c=>c instanceof Node?c:el('td',{},c))))));
+const byCost=(a,b)=>b[1].cost-a[1].cost||b[1].tokens-a[1].tokens;
+function modelTable(rows,t){
+  table($('models'),['Model',...(ui.app==='all'?['App']:[]),'Requests','New input',...(t.write?['Cache writes']:[]),'Cached input','Output','Total tokens','Est. cost'],[...group(rows,r=>r.source+' '+r.model)].sort(byCost).map(([,a])=>[a.model,a]).map(([k,a])=>[
+    el('td',{},el('i',{className:'sw',style:`background:var(${colors[keyOf(a)]||'--s8'})`}),k),...(ui.app==='all'?[D.sources[a.source]]:[]),full(a.n),compact(a.input-a.cached-a.write),...(t.write?[compact(a.write)]:[]),compact(a.cached),compact(a.output),compact(a.tokens),D.free.includes(k)?'Free':a.unpriced?'No price':usd(a.cost)]));
+}
+function chatTable(rows,t){
+  const q=$('q').value.trim().toLowerCase();
+  let list=[...group(rows,r=>r.root)].sort(byCost).map(([id,a])=>({a,...D.sessions[id],id}));
+  if(q)list=list.filter(c=>`${c.title} ${c.project}`.toLowerCase().includes(q));
+  const shown=ui.all?list:list.slice(0,12);
+  table($('chats'),['Chat','Last used','Requests','Tokens','Sub-agent share','Est. cost'],shown.map(c=>[
+    el('td',{className:'name'},c.title||'Untitled chat',el('small',{},(ui.app==='all'?D.sources[c.a.source]+' · ':'')+(c.project||c.id))),new Date(c.a.last).toLocaleDateString([],{month:'short',day:'numeric'}),full(c.a.n),compact(c.a.tokens),pct(c.a.sub,c.a.cost),usd(c.a.cost)]));
+  if(!shown.length)$('chats').replaceChildren(el('tbody',{},el('tr',{},el('td',{className:'muted'},'No chats match.'))));
+  $('more').hidden=list.length<=12;$('more').textContent=ui.all?'Show fewer':`Show all ${list.length} chats`;
+}
+
+function state(s){
+  $('state').textContent=!s.scanning&&!s.found.length?'No Codex, Claude Code or Antigravity logs found on this computer':s.problem?`Couldn't read logs: ${s.problem}`:s.scanning?`Reading logs: ${full(s.done)} of ${full(s.total)}`:`Live, updated ${new Date(s.updated).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}${s.errors?` · ${s.errors} logs unreadable`:''}`;
+}
+async function load(){
+  const r=await fetch('/api/data');if(!r.ok){$('state').textContent=`Couldn't load usage: ${await r.text()}`;return}
+  D=await r.json();
+  // Colors follow the app or model over all time, so changing the date range never repaints them.
+  const apps=Object.keys(D.sources).filter(a=>D.rows.some(r=>r.source===a));
+  palettes={all:Object.fromEntries(Object.keys(D.sources).map((a,i)=>[a,`--s${i+1}`]))};
+  for(const a of apps)palettes[a]=Object.fromEntries([...group(D.rows.filter(r=>r.source===a),r=>r.model)].sort((x,y)=>y[1].tokens-x[1].tokens).slice(0,7).map(([k],i)=>[k,`--s${i+1}`]));
+  if(ui.app!=='all'&&!apps.includes(ui.app))ui.app='all';
+  if(apps.length===1)ui.app=apps[0];
+  $('apps').hidden=apps.length<2;buttons($('apps'),[['all','All apps'],...apps.map(a=>[a,D.sources[a]])],'app');
+  $('app').hidden=false;state(D.status);render();
+}
+const es=new EventSource('/api/events');
+es.onmessage=(e)=>{const m=JSON.parse(e.data);state(m.status);if(m.type==='data'||!D&&!m.status.scanning)load()};
+es.onerror=()=>$('state').textContent='Tracker stopped. Open it again to continue.';
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)});
+</script>
+</body>
+</html>
