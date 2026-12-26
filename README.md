@@ -30,7 +30,7 @@ It opens in its own Edge or Chrome window on Windows, and in your default browse
 
 ## Misc
 
-Everything stays on your computer. The page is served only to your own machine, and the app makes no network requests.
+Everything stays on your computer. The page is served only to your own machine, and the app only goes online to check GitHub for a new version.
 
 In regards to pricing, I'll try to keep it updated as major models release, but slight delays are possible. Create an issue if I'm late
 

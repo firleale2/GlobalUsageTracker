@@ -17,9 +17,9 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-botto
 h1{font-size:20px;font-weight:600;margin:0}h2{font-size:15px;font-weight:600;margin:0}
 .muted{color:var(--ink2)}#state{margin-left:auto;font-size:13px}
 .seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;background:var(--surface);padding:2px}
-.seg button{font:inherit;font-size:13px;color:var(--ink2);background:none;border:0;border-radius:6px;padding:5px 11px;cursor:pointer}
+.seg button{font:inherit;font-size:13px;color:var(--ink2);background:none;border:0;border-radius:6px;padding:5px 9px;cursor:pointer}
 .seg button:hover{background:var(--wash)}.seg button[aria-pressed=true]{background:var(--wash);color:var(--ink);font-weight:600}
-button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
 .card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:20px;margin-bottom:16px}
 .top{display:grid;grid-template-columns:minmax(260px,1.1fr) 2fr;gap:28px}
 .hero{font-size:46px;font-weight:600;line-height:1.1;letter-spacing:-.02em;margin:4px 0 6px}
@@ -35,7 +35,10 @@ svg{display:block;width:100%;height:270px}svg text{fill:var(--ink2);font-size:12
 td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:0}tr:last-child td{border-bottom:0}
 td.name{white-space:normal;min-width:240px}td.name small{display:block;color:var(--ink2);font-size:12px}
-input{font:inherit;font-size:13px;color:inherit;background:var(--page);border:1px solid var(--ring);border-radius:8px;padding:6px 10px;width:220px}
+input,select{font:inherit;font-size:13px;color:inherit;background:var(--page);border:1px solid var(--ring);border-radius:8px;padding:6px 10px}#q{width:220px}
+.custom{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:-6px 0 20px;font-size:13px}.custom>span{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
+.custom input,.custom select{background:var(--surface)}.custom option{background:var(--surface);color:var(--ink)}#n{width:72px}.custom input:invalid{border-color:var(--crit)}
+.update{margin:-6px 0 20px;font-size:13px}.update a{color:var(--s1);font-weight:600}
 .more{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--ring);border-radius:8px;padding:6px 12px;margin-top:12px;cursor:pointer}.more:hover{background:var(--wash)}
 .meter{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;border-radius:4px;background:var(--s1)}
 #tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--ring);box-shadow:0 6px 24px rgba(0,0,0,.16);border-radius:8px;padding:10px 12px;font-size:13px;min-width:180px;z-index:9}
@@ -53,6 +56,12 @@ input{font:inherit;font-size:13px;color:inherit;background:var(--page);border:1p
   <div class="seg" id="apps" role="group" aria-label="App" hidden></div>
   <span id="state" class="muted" role="status">Starting…</span>
 </header>
+<p class="update" id="update" role="status" hidden></p>
+<div class="custom" id="custom" hidden>
+  <div class="seg" id="mode" role="group" aria-label="Kind of custom range"></div>
+  <span id="lastBox"><input id="n" type="number" min="1" max="999" step="1" required aria-label="How many"><select id="unit" aria-label="Unit"></select><span class="muted" id="lastText"></span></span>
+  <span id="dateBox"><input id="d1" type="date" required aria-label="From date"><select id="h1" aria-label="From time"></select><span class="muted">to</span><input id="d2" type="date" required aria-label="To date"><select id="h2" aria-label="To time"></select></span>
+</div>
 <div id="app" hidden>
   <section class="card">
     <div class="top">
@@ -82,15 +91,62 @@ const usd=(v)=>v>0&&v<.01?'<$0.01':v.toLocaleString('en-US',{style:'currency',cu
 const compact=(v)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:v>=1e9?2:1}).format(v);
 const full=(v)=>v.toLocaleString('en-US');
 const pct=(a,b)=>b?(a/b*100).toFixed(a/b>=.9995||a/b<.1?1:0)+'%':'–';
-const RANGES=[['today','Today'],['7','7 days'],['30','30 days'],['90','90 days'],['all','All time']];
-let D,palettes={},colors={},keyOf,nameOf,ui={range:localStorage.range||'30',metric:localStorage.metric||'cost',app:localStorage.app||'all',all:false};
+const RANGES=[['today','Today'],['7','7 days'],['30','30 days'],['90','90 days'],['all','All time'],['custom','Custom']];
+const UNITS=['hours','days','weeks','months'],saved=(k,ok,or)=>ok.includes(localStorage[k])?localStorage[k]:or;
+let D,palettes={},colors={},keyOf,nameOf,shown,drawn,ui={range:saved('range',RANGES.map(r=>r[0]),'30'),metric:saved('metric',['cost','tokens'],'cost'),app:localStorage.app||'all',all:false,
+  mode:saved('mode',['last','dates'],'last'),n:+localStorage.n||14,unit:saved('unit',UNITS,'days'),d1:localStorage.d1||'',h1:+localStorage.h1||0,d2:localStorage.d2||'',h2:+localStorage.h2||24};
 
-function buttons(host,opts,key){host.replaceChildren(...opts.map(([v,t])=>{const b=el('button',{type:'button',onclick(){ui[key]=v;localStorage[key]=v;buttons(host,opts,key);render()}},t);b.setAttribute('aria-pressed',ui[key]===v);return b}))}
-buttons($('range'),RANGES,'range');buttons($('metric'),[['cost','Cost'],['tokens','Tokens']],'metric');
+const keep=(o)=>{for(const k in o)localStorage[k]=ui[k]=o[k]};
+// Buttons are kept when only the choice changes, so keyboard focus stays where it was.
+function buttons(host,opts,key){
+  const names=opts.join();
+  if(host.dataset.names!==names){host.dataset.names=names;host.replaceChildren(...opts.map(([v,t])=>el('button',{type:'button',value:v,onclick(){keep({[key]:v});buttons(host,opts,key);render()}},t)))}
+  for(const b of host.children)b.setAttribute('aria-pressed',ui[key]===b.value);
+}
+buttons($('range'),RANGES,'range');buttons($('mode'),[['last','Last'],['dates','Dates']],'mode');buttons($('metric'),[['cost','Cost'],['tokens','Tokens']],'metric');
 $('q').oninput=()=>{ui.all=false;render()};$('more').onclick=()=>{ui.all=!ui.all;render()};
 
 const day=(t)=>{const d=new Date(t);d.setHours(0,0,0,0);return d};
 const plus=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const iso=(d)=>[String(d.getFullYear()).padStart(4,'0'),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-');
+const at=(d,h)=>{const[y,m,n]=d.split('-');return new Date(y,m-1,n,h)};
+const hourText=(t)=>new Date(t).toLocaleTimeString([],{hour:'numeric'});
+const dayText=(t)=>{const d=new Date(t);return d.toLocaleDateString([],{month:'short',day:'numeric',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})})};
+const earliest=(rows)=>day(rows.reduce((m,r)=>r.h>0?Math.min(m,r.h):m,Date.now()));
+
+/* Custom range: either "last 14 days", which moves along with today, or two fixed dates. */
+$('unit').append(...UNITS.map(u=>el('option',{},u)));
+for(const[id,first]of[['h1',0],['h2',1]])$(id).append(...Array.from({length:24},(_,i)=>i+first).map(h=>el('option',{value:h},id==='h1'&&!h?'start of day':h===24?'end of day':hourText(new Date(2001,0,1,h)))));
+// Half-typed or impossible values are ignored until they make sense.
+for(const id of['n','unit','d1','h1','d2','h2'])$(id).oninput=()=>{if($(id).checkValidity()){keep({[id]:/^[nh]/.test(id)?+$(id).value:$(id).value});render()}};
+$('custom').addEventListener('focusout',(e)=>{if(!$('custom').contains(e.relatedTarget)){tidy();fill()}});
+function tidy(){ // puts the two ends in order, whichever way round they were picked
+  let{d1,h1,d2,h2}=ui;if(d1>d2)[d1,d2]=[d2,d1];
+  if(d1===d2&&h1>h2)[h1,h2]=[h2,h1];
+  if(d1===d2&&h1===h2)h2++;
+  if(ui.d1)keep({d1,h1,d2,h2});
+}
+function fill(){for(const id of['n','unit','d1','h1','d2','h2'])if($(id).value!==String(ui[id]))$(id).value=ui[id]}
+function customRange(today){
+  if(ui.mode==='dates'){
+    if(!ui.d1||!ui.d2){const[a,b]=shown??[plus(today,-13),plus(today,1)],h=b.getHours();keep({d1:iso(a),h1:a.getHours(),d2:iso(h?b:plus(b,-1)),h2:h||24})}
+    let{d1,h1,d2,h2}=ui;if(d1>d2)[d1,d2]=[d2,d1];
+    if(d1===d2&&h1>h2)[h1,h2]=[h2,h1];
+    return[at(d1,h1),at(d2,d1===d2&&h1===h2?h2+1:h2)];
+  }
+  const n=ui.n;
+  if(ui.unit==='hours'){const b=new Date();b.setMinutes(60,0,0);return[new Date(b-n*36e5),b]}
+  if(ui.unit==='months'){const a=new Date(today);a.setMonth(a.getMonth()-n);if(a.getDate()!==today.getDate())a.setDate(0);return[plus(a,1),plus(today,1)]}
+  return[plus(today,1-n*(ui.unit==='weeks'?7:1)),plus(today,1)];
+}
+function range(mine){
+  const today=day(Date.now()),end=plus(today,1);
+  if(ui.range==='today')return[today,end];
+  if(ui.range==='all')return[earliest(mine),end];
+  if(ui.range!=='custom')return[plus(today,1-ui.range),end];
+  const[a,b]=customRange(today),first=earliest(D.rows);
+  return[b-a>95*864e5&&a<first&&first<b?first:a,b]; // no years of empty chart before the first use
+}
 const zero=()=>({n:0,input:0,cached:0,write:0,output:0,reasoning:0,cFresh:0,cWrite:0,cCached:0,cOut:0,cost:0,tokens:0,unpriced:0,sub:0});
 function add(a,r){for(const k of['n','input','cached','write','output','reasoning','cFresh','cWrite','cCached','cOut'])a[k]+=r[k];const t=r.input+r.output,c=costOf(r);a.tokens+=t;a.cost+=c;if(r.sub)a.sub+=c;if(r.unpriced)a.unpriced+=t}
 const costOf=(r)=>r.cFresh+r.cWrite+r.cCached+r.cOut;
@@ -100,21 +156,26 @@ function render(){
   if(!D)return;
   const every=ui.app==='all',mine=every?D.rows:D.rows.filter(r=>r.source===ui.app);
   colors=palettes[ui.app];keyOf=every?(r)=>r.source:(r)=>r.model;nameOf=every?(k)=>D.sources[k]??k:(k)=>k;
-  const today=day(Date.now()),end=plus(today,1);
-  const start=ui.range==='today'?today:ui.range==='all'?day(mine.reduce((m,r)=>Math.min(m,r.h),Date.now())):plus(today,1-ui.range);
+  const[start,end]=shown=range(mine);drawn=Math.floor(Date.now()/9e5);
+  const custom=ui.range==='custom',last=ui.mode==='last';
+  $('custom').hidden=!custom;$('lastBox').hidden=!last;$('dateBox').hidden=last;
+  if(custom){for(const id of['d1','d2']){$(id).min=iso(earliest(D.rows));$(id).max=iso(new Date())}
+    if(!$('custom').contains(document.activeElement)||document.activeElement.type==='button'){tidy();fill()}
+    const byHour=ui.unit==='hours',b=byHour?end:plus(end,-1),text=(t)=>dayText(t)+(byHour?', '+hourText(t):'');$('lastText').textContent=text(start)===text(b)?text(b):`${text(start)} to ${text(b)}`}
   const rows=mine.filter(r=>r.h>=+start&&r.h<+end),t=zero();rows.forEach(r=>add(t,r));
   $('cost').textContent=usd(t.cost);
-  const days=Math.round((end-start)/864e5);
-  $('costSub').textContent=ui.range==='today'?'so far today':`${usd(t.cost/days)} a day on average`;
+  const exact=(end-start)/864e5,days=Math.abs(exact-Math.round(exact))<.05&&exact>.9?Math.round(exact):exact; // clock changes make some days 23 or 25 hours
+  const hours=Math.max(1,(Math.min(end,Date.now())-start)/36e5);
+  $('costSub').textContent=ui.range==='today'?'so far today':days>2?`${usd(t.cost/days)} a day on average`:`${usd(t.cost/hours)} an hour on average`;
   const tile=(l,v,s,title)=>el('div',{title:title||''},el('span',{className:'muted'},l),el('b',{},v),el('small',{},s));
   const tiles=[tile('Total tokens',compact(t.tokens),`${full(t.n)} requests`,full(t.tokens)),
     tile('Input tokens',compact(t.input),`${pct(t.cached,t.input)} cached`,full(t.input)),
     tile('Output tokens',compact(t.output),`${pct(t.reasoning,t.output)} reasoning`,full(t.output))];
   const L=D.limit;
-  if(L&&(every||ui.app==='codex')){const p=L.primary,over=p.resets_at*1000<Date.now(),used=over?0:p.used_percent,w=p.window_minutes;
+  if(L&&(every||ui.app==='codex')){const p=L.primary,over=p.resets_at*1000<Date.now(),used=over?0:p.used_percent??0,w=p.window_minutes;
     const c=used>=90?'var(--crit)':used>=75?'var(--warn)':'';
-    tiles.push(el('div',{},el('span',{className:'muted'},w===10080?'Codex weekly limit':`Codex ${w>=1440?w/1440+'-day':w/60+'-hour'} limit`),el('b',{},over?'Reset':`${Math.round(used)}% used`),
-      el('small',{},over?'no usage seen since':`resets ${new Date(p.resets_at*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric'})}`),
+    tiles.push(el('div',{},el('span',{className:'muted'},w===10080?'Codex weekly limit':w?`Codex ${w>=1440?+(w/1440).toFixed(1)+'-day':+(w/60).toFixed(1)+'-hour'} limit`:'Codex limit'),el('b',{},over?'Reset':`${Math.round(used)}% used`),
+      el('small',{},over?'no usage seen since':!p.resets_at?'':`resets ${new Date(p.resets_at*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric'})}`),
       el('div',{className:'meter'},el('i',{style:`width:${Math.min(100,used)}%;${c?'background:'+c:''}`}))))}
   $('tiles').replaceChildren(...tiles);
   const parts=[['Output',t.cOut,'--o1'],['New input',t.cFresh,'--o2'],['Cache writes',t.cWrite,'--o3'],['Cached input',t.cCached,'--o4']].filter(p=>p[1]>0);
@@ -122,15 +183,16 @@ function render(){
   $('splitKeys').replaceChildren(...parts.map(p=>el('span',{},el('i',{className:'sw',style:`background:var(${p[2]})`}),p[0]+' ',el('b',{},usd(p[1])))));
   chart(rows,start,end,days);
   modelTable(rows,t);chatTable(rows,t);
-  $('note').replaceChildren(`Estimate only: this is what the same tokens would cost at API list prices, not what your plans charge you. It includes sub-agents, fast mode, cache writes and higher long-context rates. Prices: `,...D.prices.flatMap((p,i)=>[i?', ':'',el('a',{href:p.url,target:'_blank',rel:'noopener'},p.name),` (checked ${p.checked})`]),`. Edit prices.json to change them. Only work logged on this computer is counted.`,t.unpriced?` ${compact(t.unpriced)} tokens came from models with no price in prices.json and are not in the cost.`:'');
+  $('note').replaceChildren(`Estimate only: this is what the same tokens would cost at API list prices, not what your plans charge you. It includes sub-agents, fast mode, cache writes and higher long-context rates. Prices: `,...D.prices.flatMap((p,i)=>[i?', ':'',el('a',{href:p.url,target:'_blank',rel:'noopener'},p.name),` (checked ${p.checked})`]),`. To change them, put an edited prices.json next to the app. Only work logged on this computer is counted.`,t.unpriced?` ${compact(t.unpriced)} tokens came from models with no price in prices.json and are not in the cost.`:'');
 }
 
 function chart(rows,start,end,days){
-  const hourly=ui.range==='today',weekly=days>95,m=ui.metric,fmt=m==='cost'?usd:compact;
-  const cur=new Date(start),bins=[];
-  while(cur<end){const a=+cur;if(hourly)cur.setHours(cur.getHours()+1);else cur.setDate(cur.getDate()+(weekly?7:1));bins.push({a,b:Math.min(+cur,+end),by:{},total:0})}
+  $('tip').hidden=true; // the bar it points at is about to be replaced
+  const unit=days<=2?'hour':days<=95?'day':days<=1100?'week':'month',hourly=unit==='hour',m=ui.metric,fmt=m==='cost'?usd:compact;
+  let cur=new Date(start);const bins=[];
+  while(cur<end){const a=+cur;cur=hourly?new Date(a+36e5):unit==='month'?new Date(cur.getFullYear(),cur.getMonth()+1,1):plus(day(cur),unit==='week'?7:1);bins.push({a,b:Math.min(+cur,+end),by:{},total:0})}
   let i=0;for(const r of[...rows].sort((x,y)=>x.h-y.h)){while(i<bins.length-1&&r.h>=bins[i].b)i++;const v=m==='cost'?costOf(r):r.input+r.output,k=colors[keyOf(r)]?keyOf(r):'Other';bins[i].by[k]=(bins[i].by[k]||0)+v;bins[i].total+=v}
-  $('chartTitle').textContent=`${m==='cost'?'Estimated cost':'Tokens'} per ${hourly?'hour':weekly?'week':'day'}`;
+  $('chartTitle').textContent=`${m==='cost'?'Estimated cost':'Tokens'} per ${unit}`;
   const order=[...Object.keys(colors),'Other'],used=order.filter(k=>bins.some(b=>b.by[k]>0));
   const col=(k)=>`var(${colors[k]||'--s8'})`;
   $('legend').replaceChildren(...used.map(k=>el('span',{},el('i',{className:'sw',style:`background:${col(k)}`}),nameOf(k))));
@@ -140,19 +202,21 @@ function chart(rows,start,end,days){
   const raw=max/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw),top=Math.ceil(max/step)*step;
   const y=(v)=>tp+ph*(1-v/top),bw=(W-l-rt)/bins.length,w=Math.min(24,Math.max(1,bw-2));
   const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':$('chartTitle').textContent});
-  for(let v=0;v<=top+step/2;v+=step){s.append(svg('line',{x1:l,x2:W-rt,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'}));const tx=svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'});tx.textContent=m==='cost'?'$'+(v>=1e4?compact(v):+v.toFixed(2)>=1||!v?full(+v.toFixed(2)):v.toPrecision(1)):compact(v);s.append(tx)}
-  const lab=(b)=>hourly?new Date(b.a).toLocaleTimeString([],{hour:'numeric'}):new Date(b.a).toLocaleDateString([],{month:'short',day:'numeric'});
-  const every=Math.max(1,Math.ceil(66/bw));
+  for(let v=0;v<=top+step/2;v+=step){s.append(svg('line',{x1:l,x2:W-rt,y1:y(v),y2:y(v),stroke:v?'var(--grid)':'var(--axis)'}));const tx=svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'});tx.textContent=m==='cost'?'$'+(v>=1e4?compact(v):!v||step>=1?full(+v.toFixed(2)):step>=.01?v.toFixed(2):+v.toPrecision(2)):compact(v);s.append(tx)}
+  const month=(t)=>new Date(t).toLocaleDateString([],{month:'short',year:'numeric'}),long=end-start>9e7; // over a day, hours also need their date
+  const lab=(b)=>hourly?long&&!new Date(b.a).getHours()?dayText(b.a):hourText(b.a):unit==='month'?month(b.a):new Date(b.a).toLocaleDateString([],{month:'short',day:'numeric'});
+  const name=(b)=>hourly?(long?dayText(b.a)+', ':'')+hourText(b.a):unit==='month'?month(b.a):(unit==='week'?'week of ':'')+dayText(b.a);
+  const every=Math.max(1,Math.ceil(66/bw)),step24=[1,2,3,4,6,12].find(x=>x>=every)??24;
   bins.forEach((b,i)=>{
-    const g=svg('g',{class:'col',tabindex:0,role:'img','aria-label':`${lab(b)}: ${fmt(b.total)}`}),x=l+i*bw+(bw-w)/2;
+    const g=svg('g',{class:'col',tabindex:0,role:'img','aria-label':`${name(b)}: ${fmt(b.total)}`}),x=l+i*bw+(bw-w)/2;
     g.append(svg('rect',{class:'hit',x:l+i*bw,y:tp,width:bw,height:ph}));
     let acc=0;const ks=used.filter(k=>b.by[k]>0);
     ks.forEach((k,j)=>{const y0=y(acc),y1=y(acc+=b.by[k]),last=j===ks.length-1,h=Math.max(y0-y1-(last||y0-y1<3?0:2),.5),yt=y0-h,r=last?Math.min(4,w/2,h):0;
       g.append(svg('path',{d:`M${x},${y0}V${yt+r}q0,${-r} ${r},${-r}H${x+w-r}q${r},0 ${r},${r}V${y0}Z`,fill:col(k)}))});
-    const show=(px,py)=>{const tip=$('tip');tip.replaceChildren(el('div',{},el('b',{},fmt(b.total)),el('span',{},weekly?`week of ${lab(b)}`:lab(b))),...ks.slice().reverse().map(k=>el('div',{},el('i',{style:`background:${col(k)}`}),el('b',{},fmt(b.by[k])),el('span',{},nameOf(k)))));tip.hidden=false;const q=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-q.width-8,px+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-q.height-8,py-q.height/2))+'px'};
+    const show=(px,py)=>{const tip=$('tip');tip.replaceChildren(el('div',{},el('b',{},fmt(b.total)),el('span',{},name(b))),...ks.slice().reverse().map(k=>el('div',{},el('i',{style:`background:${col(k)}`}),el('b',{},fmt(b.by[k])),el('span',{},nameOf(k)))));tip.hidden=false;const q=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-q.width-8,px+14))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-q.height-8,py-q.height/2))+'px'};
     g.onpointermove=(e)=>show(e.clientX,e.clientY);g.onfocus=()=>{const q=g.getBoundingClientRect();show(q.right,q.top+q.height/2)};g.onpointerleave=g.onblur=()=>$('tip').hidden=true;
     s.append(g);
-    if(i%every===0&&l+i*bw+bw/2<W-18){const tx=svg('text',{x:l+i*bw+bw/2,y:H-6,'text-anchor':'middle'});tx.textContent=lab(b);s.append(tx)}
+    if((hourly?new Date(b.a).getHours()%step24===0:i%every===0)&&l+i*bw+bw/2<W-18){const tx=svg('text',{x:l+i*bw+bw/2,y:H-6,'text-anchor':'middle'});tx.textContent=lab(b);s.append(tx)}
   });
   $('chart').replaceChildren(s);
 }
@@ -169,16 +233,18 @@ function chatTable(rows,t){
   if(q)list=list.filter(c=>`${c.title} ${c.project}`.toLowerCase().includes(q));
   const shown=ui.all?list:list.slice(0,12);
   table($('chats'),['Chat','Last used','Requests','Tokens','Sub-agent share','Est. cost'],shown.map(c=>[
-    el('td',{className:'name'},c.title||'Untitled chat',el('small',{},(ui.app==='all'?D.sources[c.a.source]+' · ':'')+(c.project||c.id))),new Date(c.a.last).toLocaleDateString([],{month:'short',day:'numeric'}),full(c.a.n),compact(c.a.tokens),pct(c.a.sub,c.a.cost),usd(c.a.cost)]));
-  if(!shown.length)$('chats').replaceChildren(el('tbody',{},el('tr',{},el('td',{className:'muted'},'No chats match.'))));
+    el('td',{className:'name'},c.title||'Untitled chat',el('small',{},(ui.app==='all'?D.sources[c.a.source]+' · ':'')+(c.project||c.id))),dayText(c.a.last),full(c.a.n),compact(c.a.tokens),pct(c.a.sub,c.a.cost),usd(c.a.cost)]));
+  if(!shown.length)$('chats').replaceChildren(el('tbody',{},el('tr',{},el('td',{className:'muted'},q?'No chats match.':'No chats in this period.'))));
   $('more').hidden=list.length<=12;$('more').textContent=ui.all?'Show fewer':`Show all ${list.length} chats`;
 }
 
 function state(s){
-  $('state').textContent=!s.scanning&&!s.found.length?'No Codex, Claude Code or Antigravity logs found on this computer':s.problem?`Couldn't read logs: ${s.problem}`:s.scanning?`Reading logs: ${full(s.done)} of ${full(s.total)}`:`Live, updated ${new Date(s.updated).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}${s.errors?` · ${s.errors} logs unreadable`:''}`;
+  $('state').textContent=s.problem?`Couldn't read logs: ${s.problem}`:!s.scanning&&!s.found.length?'No Codex, Claude Code or Antigravity logs found on this computer':s.scanning?`Reading logs: ${full(s.done)} of ${full(s.total)}`:`Live, updated ${new Date(s.updated).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}${s.errors?` · ${s.errors} logs unreadable`:''}`;
 }
 async function load(){
-  const r=await fetch('/api/data');if(!r.ok){$('state').textContent=`Couldn't load usage: ${await r.text()}`;return}
+  // Local hours start at half past in some places, such as India.
+  const shift=(60-new Date().getTimezoneOffset()%60)%60,r=await fetch('/api/data?shift='+shift).catch(()=>null);if(!r)return; // stopped: the message below says so
+  if(!r.ok){$('state').textContent=`Couldn't load usage: ${await r.text()}`;return}
   D=await r.json();
   // Colors follow the app or model over all time, so changing the date range never repaints them.
   const apps=Object.keys(D.sources).filter(a=>D.rows.some(r=>r.source===a));
@@ -187,11 +253,24 @@ async function load(){
   if(ui.app!=='all'&&!apps.includes(ui.app))ui.app='all';
   if(apps.length===1)ui.app=apps[0];
   $('apps').hidden=apps.length<2;buttons($('apps'),[['all','All apps'],...apps.map(a=>[a,D.sources[a]])],'app');
-  $('app').hidden=false;state(D.status);render();
+  $('app').hidden=false;state(D.status);render();checkUpdate();
 }
-const es=new EventSource('/api/events');
-es.onmessage=(e)=>{const m=JSON.parse(e.data);state(m.status);if(m.type==='data'||!D&&!m.status.scanning)load()};
+// Once per launch, asks GitHub for the newest version number. Nothing is sent, and being offline is fine.
+let checked=false;
+async function checkUpdate(){
+  if(checked)return;checked=true;
+  try{
+    const r=await fetch('https://api.github.com/repos/firleale2/GlobalUsageTracker/releases/latest',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});if(!r.ok)return;
+    const parts=(v)=>/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v)?.slice(1).map(Number),a=parts((await r.json()).tag_name),b=parts(D.version);if(!a||!b)return;
+    const i=a.findIndex((x,i)=>x!==b[i]);if(i<0||a[i]<b[i])return;
+    $('update').replaceChildren(`Version ${a.join('.')} is out (you have ${D.version}). `,el('a',{href:'https://github.com/firleale2/GlobalUsageTracker/releases/latest',target:'_blank',rel:'noopener noreferrer'},'Download it'));$('update').hidden=false;
+  }catch{}
+}
+const es=new EventSource('/api/events');let stale=true;
+es.onopen=()=>stale=true; // also after a lost connection, when something may have been missed
+es.onmessage=(e)=>{const m=JSON.parse(e.data);state(m.status);if(m.type==='data'||(stale||!D)&&!m.status.scanning){stale=false;load()}};
 es.onerror=()=>$('state').textContent='Tracker stopped. Open it again to continue.';
+setInterval(()=>{if(D&&drawn!==Math.floor(Date.now()/9e5))render()},20000); // a new hour or day moves the range along
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)});
 </script>
 </body>

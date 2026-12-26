@@ -45,6 +45,10 @@ test('reads, prices and serves usage', async (t) => {
   fs.writeFileSync(path.join(logs, 'rollout-copy.jsonl'), meta('main') + turn(M) + rec('a', 'main', 'main', use(1000, 400, 100)));
   fs.writeFileSync(path.join(logs, 'rollout-sub.jsonl'), meta('sub', 'main') + turn('codex-auto-review') + rec('d', 'sub', 'main', use(500, 0, 50)));
   fs.writeFileSync(path.join(logs, 'rollout-new.jsonl'), meta('new') + turn('some-future-model') + rec('e', 'new', 'new', use(10, 0, 5)));
+  // A response with no id cannot be counted, and must not stop the rest; one with no time gets the file's.
+  const odd = path.join(logs, 'rollout-odd.jsonl'), oddTime = new Date('2026-11-05T08:20:00Z');
+  fs.writeFileSync(odd, meta('odd') + turn('timeless-model') + rec(undefined, 'odd', 'odd', use(10, 0, 5)) + rec('g', 'odd', 'odd', use(10, 0, 5)).replace(`"timestamp":"${T}",`, ''));
+  fs.utimesSync(odd, oddTime, oddTime);
   fs.writeFileSync(path.join(archived, 'rollout-old.jsonl.zst'), zlib.zstdCompressSync(Buffer.from(
     meta('old') + turn('gpt-5.5') + legacy(use(100, 0, 10), 110) + legacy(use(100, 0, 10), 110) + legacy(use(200, 100, 20), 330))));
 
@@ -106,6 +110,19 @@ test('reads, prices and serves usage', async (t) => {
   });
   await t.test('Claude Code: names and folders', () => assert.deepEqual(d.sessions.chat, { title: 'My chat', project: 'shop' }));
   await t.test('Claude Code: placeholder responses are skipped', () => assert.ok(!d.rows.some((r) => r.model === '<synthetic>')));
+  await t.test('responses with no id or no time', () => {
+    const r = row('timeless-model'); assert.equal(r.n, 1); assert.equal(r.h, Date.parse('2026-11-05T08:00:00Z'));
+  });
+  await t.test('hours can start at half past, for places like India', async () => {
+    const hours = async (q) => new Set((await (await fetch(`http://localhost:${port}/api/data${q}`)).json()).rows.filter((r) => r.model === M).map((r) => new Date(r.h).toISOString().slice(11, 16)));
+    assert.deepEqual(await hours('?shift=30'), new Set(['09:30']));
+    for (const q of ['', '?shift=0', '?shift=60', '?shift=-5', '?shift=x']) assert.deepEqual(await hours(q), new Set(['10:00']), q);
+  });
+  await t.test('says which version it is', async () => {
+    const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.equal(d.version, version);
+    assert.equal(await (await fetch(`http://localhost:${port}/api/version`)).text(), `Global Usage Tracker ${version}`);
+  });
   await t.test('no unreadable logs', () => assert.equal(d.status.errors, 0));
   await t.test('picks up lines added to a live log', async () => {
     fs.appendFileSync(main, rec('f', 'main', 'main', use(1000, 400, 100)));
@@ -117,19 +134,27 @@ test('reads, prices and serves usage', async (t) => {
   });
 });
 
-test('upgrades a Codex-only database without losing history', async (t) => {
+test('upgrades a Codex-only database without losing history, and retries logs that failed before', async (t) => {
   const { DatabaseSync } = await import('node:sqlite');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-tracker-test-'));
   const db = new DatabaseSync(path.join(dir, 'usage.sqlite'));
   db.exec(`CREATE TABLE events(id TEXT PRIMARY KEY, ts INTEGER, root TEXT, thread TEXT, sub INTEGER, model TEXT, effort TEXT, tier TEXT,
     input INTEGER, cached INTEGER, cache_write INTEGER, output INTEGER, reasoning INTEGER) WITHOUT ROWID;
     INSERT INTO events VALUES('old', 1, 'r', 'r', 0, 'gpt-6.3-astra', '', 'priority', 1000, 400, 0, 100, 0);`);
+  const home = path.join(dir, 'codex'), log = path.join(home, 'sessions', 'rollout-busy.jsonl');
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  fs.writeFileSync(log, meta('busy') + turn('gpt-5.5') + rec('busy', 'busy', 'busy', use(100, 0, 10)));
+  const s = fs.statSync(log);
+  db.exec('CREATE TABLE files(path TEXT PRIMARY KEY, size INTEGER, mtime REAL, offset INTEGER, state TEXT, error TEXT)');
+  db.prepare('INSERT INTO files VALUES(?,?,?,0,?,?)').run(log, s.size, s.mtimeMs, 'null', 'EBUSY');
   db.close();
   const port = await freePort(), none = path.join(dir, 'none');
   const child = spawn(...TRACKER, { stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, PORT: String(port), CODEX_HOME: none, CLAUDE_CONFIG_DIR: none, ANTIGRAVITY_HOME: none, USAGE_TRACKER_DATA: dir } });
+    env: { ...process.env, PORT: String(port), CODEX_HOME: home, CLAUDE_CONFIG_DIR: none, ANTIGRAVITY_HOME: none, USAGE_TRACKER_DATA: dir } });
   t.after(async () => { if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
   let d;
-  for (const end = Date.now() + 10_000; !d && Date.now() < end; await new Promise((r) => setTimeout(r, 100))) d = await fetch(`http://localhost:${port}/api/data`).then((r) => r.json()).catch(() => null);
-  assert.equal(d.rows.length, 1); assert.equal(d.rows[0].source, 'codex'); assert.equal(d.rows[0].tier, 'fast'); assert.equal(d.rows[0].input, 1000);
+  for (const end = Date.now() + 10_000; (!d || d.status.scanning) && Date.now() < end; await new Promise((r) => setTimeout(r, 100))) d = await fetch(`http://localhost:${port}/api/data`).then((r) => r.json()).catch(() => null);
+  const [old, busy] = d.rows.sort((a, b) => a.h - b.h);
+  assert.equal(d.rows.length, 2); assert.equal(old.source, 'codex'); assert.equal(old.tier, 'fast'); assert.equal(old.input, 1000);
+  assert.equal(busy.input, 100); assert.equal(d.status.errors, 0);
 });

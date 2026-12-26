@@ -1,5 +1,6 @@
 //! The local database, scanning, and the figures sent to the page. Uses the same database as server.mjs.
 use std::collections::{HashMap, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -121,7 +122,8 @@ impl Store {
     }
 
     /// Reads everything new. Returns how many requests were added or completed.
-    pub fn scan(&self) -> Res<usize> {
+    /// A log that could not be read may only have been busy, so the first scan of each launch tries it again.
+    pub fn scan(&self, first: bool) -> Res<usize> {
         let known = self.known()?;
         let (mut jobs, mut found, mut files) = (Vec::new(), Vec::new(), Vec::new());
         for source in Source::ALL {
@@ -134,7 +136,7 @@ impl Store {
                 let k = known.get(&path);
                 files.push(path);
                 // The Node version stores times with slightly different rounding.
-                if k.is_some_and(|k| k.size == log.size && (k.mtime - log.mtime).abs() < 0.01) {
+                if k.is_some_and(|k| k.size == log.size && (k.mtime - log.mtime).abs() < 0.01 && !(first && k.error.is_some())) {
                     continue;
                 }
                 let resume = k.filter(|k| k.error.is_none() && source.can_resume(&log.file) && log.size >= k.offset);
@@ -162,7 +164,10 @@ impl Store {
                 let mut n = 0;
                 loop {
                     let Some(job) = queue.lock().unwrap().pop_front() else { return Ok(n) };
-                    n += self.save(&job, job.source.parse(&job))?;
+                    // One log that trips up its reader must not stop the others from being read.
+                    let parsed = catch_unwind(AssertUnwindSafe(|| job.source.parse(&job)))
+                        .unwrap_or_else(|_| Parsed { error: Some("unexpected data".into()), ..Default::default() });
+                    n += self.save(&job, parsed)?;
                     self.status.lock().unwrap().done += 1;
                 }
             };
@@ -190,11 +195,13 @@ impl Store {
                 write1h=excluded.write1h, output=excluded.output, reasoning=excluded.reasoning WHERE excluded.output > events.output",
             )?;
             for e in &r.events {
-                added += put.execute(params![e.id, e.ts, e.root, e.thread, e.sub, e.model, e.effort, e.tier, e.input, e.cached, e.write, e.output, e.reasoning, job.source.key(), e.write1h])?;
+                // Without a time of its own, a request gets the time its log was last written.
+                let ts = e.ts.filter(|&t| t != 0).unwrap_or(job.log.mtime.round() as i64);
+                added += put.execute(params![e.id, ts, e.root, e.thread, e.sub, e.model, e.effort, e.tier, e.input, e.cached, e.write, e.output, e.reasoning, job.source.key(), e.write1h])?;
             }
             let mut put = tx.prepare_cached(
                 "INSERT INTO titles VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=coalesce(excluded.title,title),
-                aiTitle=coalesce(excluded.aiTitle,aiTitle), project=coalesce(excluded.project,project)",
+                aiTitle=coalesce(excluded.aiTitle,aiTitle), project=coalesce(nullif(project,''),excluded.project)",
             )?;
             for (id, t) in &r.titles {
                 put.execute(params![id, t.title, t.ai_title, t.project])?;
@@ -237,8 +244,10 @@ impl Store {
         Ok(names)
     }
 
-    /// Everything the page shows, as JSON.
-    pub fn payload(&self) -> Res<Value> {
+    /// Everything the page shows, as JSON. `shift` is how many minutes past the hour local hours start at in UTC terms
+    /// (30 in India), so days split at local midnight.
+    pub fn payload(&self, shift: u32) -> Res<Value> {
+        let ms = if shift < 60 { shift * 60_000 } else { 0 };
         let prices = self.prices()?;
         let empty = Map::new();
         let models = prices["models"].as_object().unwrap_or(&empty);
@@ -251,7 +260,7 @@ impl Store {
 
         let db = self.db.lock().unwrap();
         let mut q = db.prepare_cached(&format!(
-            "SELECT ts/3600000*3600000, source, root, sub, model, tier, {is_long}, count(*), sum(input), sum(cached), sum(cache_write), sum(write1h), sum(output), sum(reasoning)
+            "SELECT (ts+{ms})/3600000*3600000-{ms}, source, root, sub, model, tier, {is_long}, count(*), sum(input), sum(cached), sum(cache_write), sum(write1h), sum(output), sum(reasoning)
             FROM events GROUP BY 1,2,3,4,5,6,7"))?;
         let mut found = q.query(params_from_iter(args))?;
         while let Some(r) = found.next()? {
@@ -286,7 +295,7 @@ impl Store {
             .and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(Value::Null);
         let free: Vec<_> = models.iter().filter(|(_, p)| p["free"] == true).map(|(m, _)| m).collect();
         let sources: Map<String, Value> = Source::ALL.iter().map(|s| (s.key().into(), s.label().into())).collect();
-        Ok(json!({ "rows": rows, "sessions": sessions, "limit": limit, "status": self.status.lock().unwrap().json(), "sources": sources, "free": free, "prices": prices["sources"] }))
+        Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "rows": rows, "sessions": sessions, "limit": limit, "status": self.status.lock().unwrap().json(), "sources": sources, "free": free, "prices": prices["sources"] }))
     }
 }
 

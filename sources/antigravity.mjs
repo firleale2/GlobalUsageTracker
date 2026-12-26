@@ -121,7 +121,7 @@ function readTitles(db) {
   for (const r of db.prepare('SELECT conversation_id id, title, workspace_uris uris FROM conversation_summaries').all()) {
     let project = '';
     try { project = decodeURIComponent(JSON.parse(r.uris)[0]).split(/[\\/]/).filter(Boolean).pop() ?? ''; } catch { /* no workspace */ }
-    titles[r.id] = { title: r.title.replace(/\s+/g, ' ').trim(), project };
+    titles[r.id] = { title: (r.title ?? '').replace(/\s+/g, ' ').trim(), project };
   }
   return titles;
 }

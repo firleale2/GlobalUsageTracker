@@ -1,6 +1,6 @@
 [package]
 name = "global-usage-tracker"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Token usage and estimated API cost for Codex, Claude Code and Antigravity"
 license = "MIT"

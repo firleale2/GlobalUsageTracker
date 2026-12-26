@@ -21,6 +21,7 @@ use store::{Res, Store};
 
 const PAGE: &str = include_str!("../../public/index.html");
 const NAME: &str = "Global Usage Tracker";
+const IDENTITY: &str = concat!("Global Usage Tracker ", env!("CARGO_PKG_VERSION"));
 
 struct App {
     store: Store,
@@ -84,7 +85,8 @@ fn data_dir() -> PathBuf {
     }
 }
 
-/// Takes the usual port. If the tracker is already running there, opens its page and returns None.
+/// Takes the usual port. If this version is already running there, opens its page and returns None.
+/// Another version, such as the old one just after an update, is left alone and the next port is used.
 fn listen(window: bool) -> Res<Option<(TcpListener, u16)>> {
     if let Some(port) = std::env::var("PORT").ok().and_then(|p| p.parse().ok()) {
         return Ok(Some((TcpListener::bind(("127.0.0.1", port))?, port)));
@@ -108,12 +110,12 @@ fn is_tracker(port: u16) -> bool {
     let ask = || -> std::io::Result<String> {
         let mut s = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_secs(1))?;
         s.set_read_timeout(Some(Duration::from_secs(2)))?;
-        write!(s, "GET / HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n")?;
+        write!(s, "GET /api/version HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n")?;
         let mut text = Vec::new();
         s.take(4096).read_to_end(&mut text)?;
         Ok(String::from_utf8_lossy(&text).into_owned())
     };
-    ask().is_ok_and(|t| t.contains(&format!("<title>{NAME}</title>")))
+    ask().is_ok_and(|t| t.starts_with("HTTP/1.1 200") && t.trim_end().ends_with(&format!("\n{IDENTITY}")))
 }
 
 fn scan_forever(app: &Arc<App>) {
@@ -126,14 +128,15 @@ fn scan_forever(app: &Arc<App>) {
         }
     });
     loop {
-        let result = app.store.scan();
+        let first = app.store.status.lock().unwrap().scanning;
+        let result = app.store.scan(first);
         let kind = {
             let mut s = app.store.status.lock().unwrap();
+            s.scanning = false;
             match result {
                 Ok(added) => {
-                    let first = std::mem::replace(&mut s.scanning, false);
-                    s.problem = None;
-                    (first || added > 0).then_some("data")
+                    let recovered = s.problem.take().is_some();
+                    (first || recovered || added > 0).then_some("data")
                 }
                 Err(e) => {
                     s.problem = Some(e.to_string());
@@ -186,9 +189,11 @@ fn handle(app: &App, mut s: TcpStream) -> std::io::Result<()> {
     if !local {
         return reply(&mut s, "403 Forbidden", "text/plain", b"");
     }
-    match first.split(' ').nth(1).unwrap_or("").split('?').next().unwrap_or("") {
+    let (path, query) = { let url = first.split(' ').nth(1).unwrap_or(""); url.split_once('?').unwrap_or((url, "")) };
+    match path {
         "/" => reply(&mut s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
-        "/api/data" => match app.store.payload() {
+        "/api/version" => reply(&mut s, "200 OK", "text/plain", IDENTITY.as_bytes()),
+        "/api/data" => match app.store.payload(query.split('&').find_map(|p| p.strip_prefix("shift=")?.parse().ok()).unwrap_or(0)) {
             Ok(v) => reply(&mut s, "200 OK", "application/json", v.to_string().as_bytes()),
             Err(e) => reply(&mut s, "500 Internal Server Error", "text/plain; charset=utf-8", e.to_string().as_bytes()),
         },

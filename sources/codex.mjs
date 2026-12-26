@@ -24,7 +24,7 @@ export async function parseFile({ file, offset = 0, state }) {
     try { d = JSON.parse(buf.toString('utf8')); } catch { return; }
     const p = d.payload ?? {}, ts = Date.parse(d.timestamp);
     const push = (id, u, thread, root, model) => events.push({
-      id, ts, root, thread, sub: st.sub, model, effort: st.effort ?? '', tier: st.tier === 'priority' ? 'fast' : st.tier,
+      id, ts, root: root ?? null, thread: thread ?? null, sub: st.sub, model, effort: st.effort ?? '', tier: st.tier === 'priority' ? 'fast' : st.tier,
       input: u.input_tokens ?? 0, cached: u.cached_input_tokens ?? 0, write: u.cache_write_input_tokens ?? 0,
       output: u.output_tokens ?? 0, reasoning: u.reasoning_output_tokens ?? 0 });
 
@@ -39,6 +39,7 @@ export async function parseFile({ file, offset = 0, state }) {
       st.tier = p.thread_settings?.service_tier ?? 'default';
     } else if (isRecord) {
       st.records = true;
+      if (!p.response_id) return;
       push(p.response_id, p.usage ?? {}, p.thread_id, p.session_id ?? p.thread_id, p.model ?? st.model);
     } else if (isCount) {
       const rl = p.rate_limits;
@@ -48,7 +49,7 @@ export async function parseFile({ file, offset = 0, state }) {
         const total = JSON.stringify(p.info.total_token_usage);
         if (total !== st.lastTotal) {
           st.lastTotal = total;
-          push(`tc:${st.thread}:${d.timestamp}:${p.info.total_token_usage.total_tokens}`, p.info.last_token_usage, st.thread, st.root, st.model);
+          push(`tc:${st.thread}:${d.timestamp}:${p.info.total_token_usage?.total_tokens}`, p.info.last_token_usage, st.thread, st.root, st.model);
         }
       }
     }

@@ -4,11 +4,13 @@ import zlib from 'node:zlib';
 
 /** Lists log files under a folder. Missing folders give an empty list. */
 export function listLogs(base, pattern) {
-  if (!fs.existsSync(base)) return [];
   const out = [];
-  for (const e of fs.readdirSync(base, { recursive: true, withFileTypes: true })) {
+  let entries = [];
+  try { entries = fs.readdirSync(base, { withFileTypes: true }); } catch { /* missing, or not ours to read */ }
+  for (const e of entries) {
+    const file = path.join(base, e.name);
+    if (e.isDirectory()) { for (const l of listLogs(file, pattern)) out.push(l); continue; }
     if (!e.isFile() || !pattern.test(e.name)) continue;
-    const file = path.join(e.parentPath, e.name);
     try { const s = fs.statSync(file); out.push({ file, size: s.size, mtime: s.mtimeMs }); } catch { /* moved while listing */ }
   }
   return out;

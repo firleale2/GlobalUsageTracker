@@ -15,6 +15,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Check that the tag matches the version in the program
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+        shell: bash
       - run: cargo test --release --locked
         working-directory: rust
       - run: cargo build --release --locked

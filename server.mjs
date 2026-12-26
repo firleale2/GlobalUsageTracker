@@ -1,4 +1,5 @@
-// Global Usage Tracker: reads the local logs of coding agents, never writes to them, never uses the network.
+// Global Usage Tracker: reads the local logs of coding agents and never writes to them.
+// The only thing it goes online for is the page asking GitHub for the newest version number.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -14,6 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCES = { codex, claude, antigravity };
 const DATA = process.env.USAGE_TRACKER_DATA || path.join(HERE, 'data');
 const SCAN_MS = Number(process.env.USAGE_TRACKER_SCAN_MS) || 10_000;
+const VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
 
 if (!isMainThread) {
   parentPort.on('message', async (job) => parentPort.postMessage({ job, ...(await SOURCES[job.source].parseFile(job)) }));
@@ -30,7 +32,7 @@ async function main() {
   const noWindow = process.argv.includes('--no-window');
 
   const clients = new Set();
-  const status = { scanning: true, done: 0, total: 0, files: 0, errors: 0, updated: null, found: [] };
+  const status = { scanning: true, done: 0, total: 0, files: 0, errors: 0, updated: null, found: [], problem: null };
 
   /* If it is already running, just show another window. */
   const server = http.createServer(handle);
@@ -45,7 +47,7 @@ async function main() {
 
   fs.mkdirSync(DATA, { recursive: true });
   const db = new DatabaseSync(path.join(DATA, 'usage.sqlite'));
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
+  db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, ts INTEGER, root TEXT, thread TEXT, sub INTEGER, model TEXT, effort TEXT,
       tier TEXT, input INTEGER, cached INTEGER, cache_write INTEGER, output INTEGER, reasoning INTEGER) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INTEGER, mtime REAL, offset INTEGER, state TEXT, error TEXT);
@@ -61,7 +63,7 @@ async function main() {
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET input=excluded.input, cached=excluded.cached, cache_write=excluded.cache_write,
     write1h=excluded.write1h, output=excluded.output, reasoning=excluded.reasoning WHERE excluded.output > events.output`);
   const putTitle = db.prepare(`INSERT INTO titles VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=coalesce(excluded.title,title),
-    aiTitle=coalesce(excluded.aiTitle,aiTitle), project=coalesce(excluded.project,project)`);
+    aiTitle=coalesce(excluded.aiTitle,aiTitle), project=coalesce(nullif(project,''),excluded.project)`);
   const putFile = db.prepare('INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?)');
   const putMeta = db.prepare('INSERT OR REPLACE INTO meta VALUES(?,?)');
   const known = new Map(db.prepare('SELECT * FROM files').all().map((r) => [r.path, r]));
@@ -79,7 +81,7 @@ async function main() {
 
   /* ---------- scanning ---------- */
 
-  async function scan() {
+  async function scan(first) {
     const logs = [];
     status.found = [];
     for (const [source, src] of Object.entries(SOURCES)) {
@@ -90,7 +92,8 @@ async function main() {
     const jobs = [];
     for (const { source, file, size, mtime } of logs) {
       const k = known.get(file);
-      if (k && k.size === size && k.mtime === mtime) continue;
+      // A log that could not be read may only have been busy, so each launch tries it again.
+      if (k && k.size === size && k.mtime === mtime && !(first && k.error)) continue;
       const resume = k && !k.error && SOURCES[source].canResume?.(file) && size >= k.offset;
       jobs.push({ source, file, size, mtime, offset: resume ? k.offset : 0, state: resume ? JSON.parse(k.state) : null });
     }
@@ -102,7 +105,8 @@ async function main() {
       const save = (r) => {
         db.exec('BEGIN');
         try {
-          for (const e of r.events) added += Number(putEvent.run(e.id, e.ts, e.root, e.thread, e.sub, e.model, e.effort, e.tier,
+          // Without a time of its own, a request gets the time its log was last written.
+          for (const e of r.events) added += Number(putEvent.run(e.id, e.ts || Math.round(r.job.mtime), e.root, e.thread, e.sub, e.model, e.effort, e.tier,
             e.input, e.cached, e.write, e.output, e.reasoning, r.job.source, e.write1h ?? 0).changes);
           for (const [id, t] of Object.entries(r.titles ?? {})) putTitle.run(id, t.title ?? null, t.aiTitle ?? null, t.project ?? null);
           if (r.limit && r.limit.ts > (limit?.ts ?? 0)) { limit = r.limit; putMeta.run('limit', JSON.stringify(limit)); }
@@ -120,8 +124,9 @@ async function main() {
         await Promise.all(Array.from({ length: n }, () => new Promise((ok, fail) => {
           const w = new Worker(fileURLToPath(import.meta.url));
           const next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else { w.terminate(); ok(); } };
-          w.on('error', fail);
-          w.on('message', (r) => { try { save(r); next(); } catch (e) { w.terminate(); fail(e); } });
+          const stop = (e) => { jobs.length = 0; w.terminate(); fail(e); };
+          w.on('error', stop);
+          w.on('message', (r) => { try { save(r); next(); } catch (e) { stop(e); } });
           next();
         })));
       }
@@ -136,11 +141,11 @@ async function main() {
     const tick = setInterval(() => status.scanning && say('progress'), 500);
     for (;;) {
       try {
-        const first = status.scanning, added = await scan();
-        status.scanning = false; clearInterval(tick);
-        status.problem = null;
-        if (first || added) say('data');
-      } catch (e) { console.error(e); status.problem = e.message; say('progress'); }
+        const news = status.scanning || status.problem, added = await scan(status.scanning);
+        status.scanning = false; status.problem = null;
+        if (news || added) say('data');
+      } catch (e) { console.error(e); status.scanning = false; status.problem = e.message; say('progress'); }
+      clearInterval(tick);
       await new Promise((r) => setTimeout(r, SCAN_MS));
     }
   })();
@@ -154,12 +159,14 @@ async function main() {
     return names;
   }
 
-  async function payload() {
-    const prices = JSON.parse(fs.readFileSync(path.join(HERE, 'prices.json'), 'utf8'));
+  // shift is how many minutes past the hour local hours start at in UTC terms (30 in India), so days split at local midnight.
+  async function payload(shift) {
+    const prices = JSON.parse(fs.readFileSync(path.join(HERE, 'prices.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const ms = Number.isInteger(shift) && shift > 0 && shift < 60 ? shift * 60_000 : 0;
     // A request is priced at the long-context rate when its input is over its model's threshold.
     const steps = Object.entries(prices.models).filter(([, p]) => p.long);
     const isLong = steps.length ? `CASE model ${steps.map(() => 'WHEN ? THEN input>?').join(' ')} ELSE 0 END` : '0';
-    const rows = db.prepare(`SELECT ts/3600000*3600000 h, source, root, sub, model, tier, ${isLong} long, count(*) n, sum(input) input, sum(cached) cached,
+    const rows = db.prepare(`SELECT (ts+${ms})/3600000*3600000-${ms} h, source, root, sub, model, tier, ${isLong} long, count(*) n, sum(input) input, sum(cached) cached,
       sum(cache_write) write, sum(write1h) write1h, sum(output) output, sum(reasoning) reasoning FROM events GROUP BY 1,2,3,4,5,6,7`)
       .all(...steps.flatMap(([m, p]) => [m, p.longThreshold]));
     const names = await sessionNames(), sessions = {};
@@ -176,7 +183,7 @@ async function main() {
       r.cCached = r.cached * rate.cached * mult;
       r.cOut = r.output * rate.output * mult;
     }
-    return { rows, sessions, limit, status, sources: Object.fromEntries(Object.entries(SOURCES).map(([k, s]) => [k, s.label])),
+    return { version: VERSION, rows, sessions, limit, status, sources: Object.fromEntries(Object.entries(SOURCES).map(([k, s]) => [k, s.label])),
       free: Object.keys(prices.models).filter((m) => prices.models[m].free), prices: prices.sources };
   }
 
@@ -190,9 +197,11 @@ async function main() {
       clients.add(res); req.on('close', () => clients.delete(res));
     } else if (url === '/api/data') {
       try {
-        const body = JSON.stringify(await payload());
+        const body = JSON.stringify(await payload(Number(new URLSearchParams(req.url.split('?')[1]).get('shift'))));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(body);
       } catch (e) { res.writeHead(500, { 'content-type': 'text/plain' }).end(e.message); }
+    } else if (url === '/api/version') {
+      res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end(`Global Usage Tracker ${VERSION}`);
     } else if (url === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(fs.readFileSync(path.join(HERE, 'public', 'index.html')));
     } else res.writeHead(404).end();

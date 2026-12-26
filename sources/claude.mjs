@@ -18,6 +18,7 @@ export async function parseFile({ file, offset = 0 }) {
     let d;
     try { d = JSON.parse(buf.toString('utf8')); } catch { return; }
     if (isTitle) {
+      if (!d.sessionId) return;
       const t = titles[d.sessionId] ??= {};
       if (d.customTitle) t.title = d.customTitle; else if (d.aiTitle) t.aiTitle = d.aiTitle;
       return;
@@ -26,14 +27,14 @@ export async function parseFile({ file, offset = 0 }) {
     if (d.type !== 'assistant' || !u || !id || d.message.model === '<synthetic>') return;
     const w = u.cache_creation_input_tokens ?? 0, cached = u.cache_read_input_tokens ?? 0;
     const ev = {
-      id, ts: Date.parse(d.timestamp), root: d.sessionId, thread: d.agentId ?? d.sessionId, sub: d.isSidechain ? 1 : 0,
+      id, ts: Date.parse(d.timestamp), root: d.sessionId ?? null, thread: d.agentId ?? d.sessionId ?? null, sub: d.isSidechain ? 1 : 0,
       model: d.message.model ?? 'unknown', effort: typeof d.effort === 'string' ? d.effort : '', tier: u.speed === 'fast' ? 'fast' : 'default',
       input: (u.input_tokens ?? 0) + cached + w, cached, write: w, write1h: u.cache_creation?.ephemeral_1h_input_tokens ?? 0,
       output: u.output_tokens ?? 0, reasoning: u.output_tokens_details?.thinking_tokens ?? 0 };
     // One response is logged once per content block, and early lines can hold a partial output count.
     const seen = events.get(id);
     if (!seen || ev.output > seen.output) events.set(id, ev);
-    if (d.cwd && !ev.sub) (titles[d.sessionId] ??= {}).project ??= folderName(d.cwd);
+    if (d.cwd && d.sessionId && !ev.sub) (titles[d.sessionId] ??= {}).project ??= folderName(d.cwd);
   };
 
   try { offset = await eachLine(file, offset, onLine); } catch (e) { error = e.message; }
